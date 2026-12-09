@@ -2,7 +2,7 @@
     "name": "hryvinskyi/magento2-module-email-logger",
     "description": "Logs every email the store sends as an activity of the Activity Log, with its recipients, content and outcome",
     "type": "magento2-module",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "license": "MIT",
     "authors": [
         {
@@ -23,6 +23,11 @@
         "magento/module-store": "*",
         "magento/module-ui": "*",
         "symfony/mime": "^6.4 || ^7.4"
+    },
+    "suggest": {
+        "hryvinskyi/magento2-email-diagnostics": "Sends a test email from the admin, which the log records like any other email, and checks the settings that most often stop mail",
+        "hryvinskyi/magento2-email-guard": "Keeps the mail of a test or staging store away from real people; the log shows which emails it held back and where it sent the others",
+        "hryvinskyi/magento2-email-logger-gdpr": "Adds the logged emails to the data-subject requests of hryvinskyi/magento2-gdpr: exports and erases the emails that named a person's address"
     },
     "autoload": {
         "files": [
