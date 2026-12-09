@@ -1,23 +1,79 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+All notable changes to this project are documented in this file.
 
-## [1.1.0] - 2026-01-31
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### Changed
-- Redesigned email log view page with modern UI styling
-- Updated view template to match AsynchronousEmailSending module design
-- Moved action buttons (Back, Delete) from template to Block class using `buttonList->add()`
-- Added confirmation dialog for delete action
-- Improved email details display with grid layout and styled info cards
-- Added status badges with color coding (success/error/pending)
-- Fixed bug where Bcc field was incorrectly displaying Cc value
+## [2.0.0] - 2026-12-09
 
-### Improved
-- Better null handling for email log retrieval
-- Consistent color scheme using brand colors (#eb5202, #666666, #4a3f39, #e3e3e3, #79a22e, #007dbd, #f5f5f5, #ffffff, #fff1ad)
-
-## [1.0.0]
+### Breaking
+- Requires Magento 2.4.8 or later (`magento/framework` 103.0.8, the first release whose mail is built on Symfony
+  Mime) and PHP 8.3 – 8.5 with the sodium extension, which Magento requires as well.
+- Requires `hryvinskyi/magento2-activity-log` ^1.4, `hryvinskyi/magento2-base` ^2.3 || ^3.0 and
+  `hryvinskyi/magento2-email-transport` ^1.0, which reads the mail and carries the notes other transport plugins
+  leave about it. Every logged email is an activity of the Activity Log's **Email** channel; while the Activity Log
+  journal is switched off, nothing is recorded.
+- `Api\ConfigInterface` takes `?int $storeId`, and its methods are renamed: `isEnabled()`, `logsFailures()`,
+  `savesContent()`, `getSentRetentionDays()`, `getFailedRetentionDays()`; `savesAttachments()` and
+  `getAttachmentMaxBytes()` are added.
+- Every other `Api/` type of 1.1.0 is removed: `Data\LogInterface`,
+  `Data\LogSearchResultsInterface`, `EmailLog\Status`, `EmailLogInterface`, `LogRepositoryInterface` and
+  `LogHandlerInterface`. `LogHandlerInterface` has no replacement: nothing used it, and the changes a handler made
+  never reached the saved entry.
+- The Emails grid is under **System › Activity Log › Emails** instead of **Marketing › Communications › Email
+  Logs**, behind permissions of its own (below).
+- Retention runs with the Activity Log's nightly retention job; the cron job `hryvinskyi_email_logger_clear_logs` is
+  removed.
+- The settings moved from **Stores › Configuration › Advanced › System › Hryvinskyi Email Logger**
+  (`system/hryvinskyi_email_log/*`) to their own section, **Stores › Configuration › Hryvinskyi Extensions ›
+  Email Log** (`email_logger/general/*`, `email_logger/retention/*`). The upgrade copies the stored values and leaves
+  the old rows in place, so code taken back to 1.1.0 still reads its settings; remove them once the upgrade is final.
+- Emails logged by 1.x are journaled by the upgrade. While the Activity Log journal is switched off they are not:
+  the new cron job `hryvinskyi_email_logger_journal_unlinked_entries` (every 15 minutes, at most 5,000 emails per
+  run) journals each of them once the journal is on. A 1.x email stored as a whole multipart MIME body keeps only its
+  first HTML part, or its first plain-text part, decoded; its attachments are not carried over, and a body without a
+  text part keeps no content. A multipart body 1.x cut off at 64 KB keeps its first whole text part, HTML first,
+  and no content when no text part is whole; the raw MIME body is never kept. Plain text that only starts with a line
+  of dashes stays plain text. The upgrade journals each email in a transaction of its own, so it completes when
+  the cron job journals some of the same emails at the same time, and no email is journaled twice.
 
 ### Added
-- Initial release with email logging functionality
+- Published contracts: `Api\Data\EmailStatus` (sent, failed, not sent), `Api\Data\AddressRole` (with
+  `isRecipient()`, true for To, Cc and Bcc, and `namesAPerson()`, true for To, Cc, Bcc and Reply-To),
+  `Api\Data\EmailAddressInterface` (an address of the mail module with the header it was named in),
+  `Api\Data\EmailLogEntryInterface`, `Api\EmailLogEntryRepositoryInterface`, `Api\RecipientEntriesInterface` (the
+  emails that named an address as To, Cc, Bcc or Reply-To), `Api\EmailStatusLabelsInterface`,
+  `Api\FileSizeFormatterInterface` (a file's size as the activity page shows it, such as "84.0 KB") and
+  `Api\EmailLogRemoverInterface` (removes emails with their activities, including the activity another process
+  linked an email to while it was being removed).
+- Every address of an email is stored on its own row, in lower case, so the emails an address received can be found.
+- Permissions under the Activity Log: **Email Logs** › **View Email Logs**, **View Message Content**,
+  **Delete Emails from the Emails Grid**, which also needs the Activity Log's **Delete Activity**; **Email Log
+  Settings** under Stores › Configuration. The Activity Log's **Delete Activity** also deletes the logged email of an
+  Email activity, with its addresses and files.
+- Attachments: every file a logged email carries is listed with its name, media type, disposition, Content-ID and
+  size (`Api\Data\EmailAttachmentInterface`, `EmailLogEntryInterface::getAttachments()`), and its bytes are kept
+  while **Save Attachments** is on and the file is at most **Largest Attachment to Save (MB)** (default 10, at most
+  16) and twice its size plus 1 MB fits the database server's packet size (16 MB when it cannot be read), since
+  escaping can double each byte. A
+  file the mail carries as a stream that can be read only once is listed of unknown size
+  (`EmailAttachmentInterface::getSize()` returns null; `FileSizeFormatterInterface::format(null)` says "size
+  unknown") and not saved. The bytes are read only through
+  `EmailLogEntryRepositoryInterface::getAttachmentContent()`; `getAttachment()` reads one file without them.
+- Resending: **Resend Emails** permission, and a resend form on a logged email's activity page that sends the email
+  again with its saved content and attachments, to its own recipients or, for a role that may view message content,
+  to one other address (`Api\EmailResenderInterface`). The new email is logged with a link to the one it resent
+  (`EmailLogEntryInterface::getResentFromEntryId()`). `resend()` returns `Api\Data\ResendResultInterface`: whether
+  the email went to its recipients, was held back or was sent elsewhere (`Api\Data\ResendOutcome`), why, where it
+  went, and the activity it was logged as; the admin is told the same. A failure other than the transport's is logged
+  with its trace and shown as a neutral sentence.
+
+### Changed
+- An email's content is stored as MEDIUMTEXT, so a message larger than 64 KB is kept whole, and the type of the
+  content (HTML or plain text, the mail module's `BodyType`) is stored with it. Content is not saved when twice its
+  size plus 1 MB exceeds the database server's packet size, or when it is larger than 16 MB.
+- The recipients, subject and content are logged as the mail was before it was sent, so a plugin that sends the mail
+  to other recipients does not change what the log shows. A mail another plugin held back is logged as not sent with
+  that plugin's reason; a mail it sent elsewhere is logged as sent, with where it went.
+- The email log's full-text index no longer covers message content.

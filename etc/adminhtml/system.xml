@@ -1,40 +1,65 @@
 <?xml version="1.0"?>
 <!--
 /**
- * Copyright (c) 2024. Volodymyr Hryvinskyi.  All rights reserved.
- * @author: <mailto:volodymyr@hryvinskyi.com>
- * @github: <https://github.com/hryvinskyi>
+ * Copyright (c) 2024-2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
  */
 -->
-
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
     <system>
-        <section id="system">
-            <group id="hryvinskyi_email_log" translate="label" type="text" sortOrder="3000" showInDefault="1" showInWebsite="1" showInStore="1">
-                <label>Hryvinskyi Email Logger</label>
-                <field id="email_logging_enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Emails Logging enabled</label>
+        <section id="email_logger" translate="label" sortOrder="110" showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>Email Log</label>
+            <tab>hryvinskyi</tab>
+            <resource>Hryvinskyi_EmailLogger::config</resource>
+
+            <group id="general" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>General</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Log Emails</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
-                <field id="logging_errors_enabled" translate="label" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Emails Logging errors enabled</label>
+                <field id="log_failures" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Log Failed Emails</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Also records emails the mail server refused, with the reason.</comment>
                 </field>
-                <field id="save_email_content_enabled" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="save_content" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Save Email Content</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>Enables viewing additional details about letters.</comment>
+                    <comment>Keeps the message itself so it can be read in the admin by roles allowed to view message content. Saved mail holds personal data and can hold password-reset and download links.</comment>
                 </field>
-                <field id="email_log_sent_ttl" translate="label comment" type="text" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Clear sent records older than (days)</label>
-                    <validate>validate-digits validate-number-range number-range-0-365</validate>
-                    <comment><![CDATA[Records older than the specified number of days will be automatically deleted. If left empty or set to zero, no records will be deletedRecords older than the specified number of days will be automatically deleted. If left empty or set to zero, no records will be deleted]]></comment>
+                <field id="save_attachments" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Save Attachments</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Keeps the files attached to each email, such as invoice PDFs, so they can be downloaded and resent. They hold personal data and take database space.</comment>
+                    <depends>
+                        <field id="save_content">1</field>
+                    </depends>
                 </field>
-                <field id="email_log_failed_ttl" translate="label comment" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Clear failed records older than (days)</label>
-                    <validate>validate-digits validate-number-range number-range-0-365</validate>
-                    <comment><![CDATA[Records older than the specified number of days will be automatically deleted. If left empty or set to zero, no records will be deletedRecords older than the specified number of days will be automatically deleted. If left empty or set to zero, no records will be deleted]]></comment>
+                <field id="attachment_max_size" translate="label comment" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Largest Attachment to Save (MB)</label>
+                    <validate>validate-digits validate-digits-range digits-range-1-16</validate>
+                    <comment>Larger files are listed but not saved. At most 16.</comment>
+                    <depends>
+                        <field id="save_content">1</field>
+                        <field id="save_attachments">1</field>
+                    </depends>
+                </field>
+            </group>
+
+            <group id="retention" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Retention</label>
+                <field id="sent_days" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Keep Sent Emails For (Days)</label>
+                    <validate>validate-digits validate-zero-or-greater</validate>
+                    <comment>Older entries are removed every night. 0 keeps them.</comment>
+                </field>
+                <field id="failed_days" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Keep Failed Emails For (Days)</label>
+                    <validate>validate-digits validate-zero-or-greater</validate>
+                    <comment>Older entries are removed every night. 0 keeps them.</comment>
                 </field>
             </group>
         </section>

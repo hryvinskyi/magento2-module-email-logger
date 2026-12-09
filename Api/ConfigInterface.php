@@ -1,53 +1,78 @@
 <?php
 /**
- * Copyright (c) 2024. Volodymyr Hryvinskyi.  All rights reserved.
- * @author: <mailto:volodymyr@hryvinskyi.com>
- * @github: <https://github.com/hryvinskyi>
+ * Copyright (c) 2024-2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
  */
 
 declare(strict_types=1);
 
 namespace Hryvinskyi\EmailLogger\Api;
 
+/**
+ * Settings of the email log, per store view
+ *
+ * A null store id reads the current store view.
+ *
+ * @api
+ */
 interface ConfigInterface
 {
     /**
-     * Checks if the email logging is enabled.
+     * Whether mails sent from the store view are logged
      *
-     * @param string|int|null $store The store ID or code.
+     * @param int|null $storeId
      * @return bool
      */
-    public function isEmailLoggingEnabled(string|int|null $store = null): bool;
+    public function isEnabled(?int $storeId = null): bool;
 
     /**
-     * Checks if logging errors is enabled.
+     * Whether mails the transport refused are logged too
      *
-     * @param string|int|null $store The store ID or code.
+     * @param int|null $storeId
      * @return bool
      */
-    public function isLoggingErrorsEnabled(string|int|null $store = null): bool;
+    public function logsFailures(?int $storeId = null): bool;
 
     /**
-     * Checks if the email content saving is enabled.
+     * Whether a logged mail keeps its content
      *
-     * @param string|int|null $store The store ID or code.
+     * @param int|null $storeId
      * @return bool
      */
-    public function isSaveEmailContentEnabled(string|int|null $store = null): bool;
+    public function savesContent(?int $storeId = null): bool;
 
     /**
-     * Returns the time to live for sent email logs in days.
+     * Whether a logged mail keeps the bytes of its files; they are kept only while its content is kept too
      *
-     * @param string|int|null $store The store ID or code.
-     * @return int
+     * @param int|null $storeId
+     * @return bool
      */
-    public function getEmailLogSentTtl(string|int|null $store = null): int;
+    public function savesAttachments(?int $storeId = null): bool;
 
     /**
-     * Returns the time to live for failed email logs in days.
+     * The largest file whose bytes are kept, in bytes; larger files are only listed
      *
-     * @param string|int|null $store The store ID or code.
-     * @return int
+     * The setting is in megabytes. A stored value that is no number, or a negative one, reads as 10 MB.
+     *
+     * @param int|null $storeId
+     * @return int Never negative and never more than 16 777 215, the most one stored file can hold
      */
-    public function getEmailLogFailedTtl(string|int|null $store = null): int;
+    public function getAttachmentMaxBytes(?int $storeId = null): int;
+
+    /**
+     * How many days mails that were sent or held back are kept; 0 keeps them
+     *
+     * @param int|null $storeId
+     * @return int Never negative
+     */
+    public function getSentRetentionDays(?int $storeId = null): int;
+
+    /**
+     * How many days mails that failed are kept; 0 keeps them
+     *
+     * @param int|null $storeId
+     * @return int Never negative
+     */
+    public function getFailedRetentionDays(?int $storeId = null): int;
 }

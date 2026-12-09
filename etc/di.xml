@@ -1,36 +1,88 @@
 <?xml version="1.0"?>
 <!--
 /**
- * Copyright (c) 2024. Volodymyr Hryvinskyi.  All rights reserved.
- * @author: <mailto:volodymyr@hryvinskyi.com>
- * @github: <https://github.com/hryvinskyi>
+ * Copyright (c) 2024-2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
  */
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
-    <preference for="Hryvinskyi\EmailLogger\Api\EmailLogInterface" type="Hryvinskyi\EmailLogger\Model\EmailLog"/>
     <preference for="Hryvinskyi\EmailLogger\Api\ConfigInterface" type="Hryvinskyi\EmailLogger\Model\Config"/>
-    <preference for="Hryvinskyi\EmailLogger\Api\Data\LogInterface" type="Hryvinskyi\EmailLogger\Model\Log"/>
-    <preference for="Hryvinskyi\EmailLogger\Api\LogRepositoryInterface" type="Hryvinskyi\EmailLogger\Model\LogRepository"/>
-    <preference for="Hryvinskyi\EmailLogger\Api\Data\LogSearchResultsInterface" type="Hryvinskyi\EmailLogger\Model\LogSearchResults"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\Data\EmailAddressInterface"
+                type="Hryvinskyi\EmailLogger\Model\Data\EmailAddress"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\Data\EmailLogEntryInterface"
+                type="Hryvinskyi\EmailLogger\Model\Data\EmailLogEntry"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\Data\EmailAttachmentInterface"
+                type="Hryvinskyi\EmailLogger\Model\Data\EmailAttachment"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\EmailLogEntryRepositoryInterface"
+                type="Hryvinskyi\EmailLogger\Model\EmailLogEntryRepository"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\RecipientEntriesInterface"
+                type="Hryvinskyi\EmailLogger\Model\RecipientEntries"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\EmailStatusLabelsInterface"
+                type="Hryvinskyi\EmailLogger\Model\EmailStatusLabels"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\EmailLogRemoverInterface"
+                type="Hryvinskyi\EmailLogger\Model\EmailLogRemover"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\EmailResenderInterface"
+                type="Hryvinskyi\EmailLogger\Model\Resend\EmailResender"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\Data\ResendResultInterface"
+                type="Hryvinskyi\EmailLogger\Model\Resend\ResendResult"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\FileSizeFormatterInterface"
+                type="Hryvinskyi\EmailLogger\Model\Panel\FileSize"/>
 
-    <type name="Magento\Framework\Mail\TransportInterface">
-        <plugin name="hryvinskyi_email_logging" type="Hryvinskyi\EmailLogger\Plugin\EmailLogging" sortOrder="-99999"
-                disabled="false"/>
+    <!-- The marks of resent mails, kept by the one shared instance the resender and the recorder both hold -->
+    <type name="Hryvinskyi\EmailLogger\Model\Resend\ResendMarks">
+        <arguments>
+            <argument name="marks" xsi:type="object" shared="false">WeakMap</argument>
+        </arguments>
     </type>
 
-    <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
+    <!-- Outermost, so it also sees mail another plugin of the transport holds back or sends itself -->
+    <type name="Magento\Framework\Mail\TransportInterface">
+        <plugin name="hryvinskyi_email_logging" type="Hryvinskyi\EmailLogger\Plugin\Mail\RecordSentMail"
+                sortOrder="-99999"/>
+    </type>
+
+    <!-- The email channel of the activity log; this module purges its own activities, so it names no retention -->
+    <virtualType name="Hryvinskyi\EmailLogger\Model\Channel\EmailChannel"
+                 type="Hryvinskyi\ActivityLog\Model\Channel\Channel">
         <arguments>
-            <argument name="collections" xsi:type="array">
-                <item name="hryvinskyi_email_logger_log_listing_data_source" xsi:type="string">Hryvinskyi\EmailLogger\Model\ResourceModel\Log\Grid\Collection</item>
+            <argument name="code" xsi:type="const">Hryvinskyi\EmailLogger\Model\Journal\EmailChannel::CODE</argument>
+            <argument name="label" xsi:type="string">Email</argument>
+            <argument name="chartColor" xsi:type="string">#228833</argument>
+            <argument name="badgeBackground" xsi:type="string">#E3F2E6</argument>
+            <argument name="badgeForeground" xsi:type="string">#1D5E2B</argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\ActivityLog\Model\Channel\ChannelPool">
+        <arguments>
+            <argument name="channels" xsi:type="array">
+                <item name="email" xsi:type="object" sortOrder="40">Hryvinskyi\EmailLogger\Model\Channel\EmailChannel</item>
             </argument>
         </arguments>
     </type>
 
-    <type name="Hryvinskyi\EmailLogger\Model\ResourceModel\Log\Grid\Collection">
+    <!-- Logged mails are kept per store view and per status, so the module runs its own retention -->
+    <type name="Hryvinskyi\ActivityLog\Cron\ApplyRetention">
         <arguments>
-            <argument name="mainTable" xsi:type="string">hryvinskyi_email_log</argument>
-            <argument name="resourceModel" xsi:type="string">Hryvinskyi\EmailLogger\Model\ResourceModel\Log</argument>
+            <argument name="purgers" xsi:type="array">
+                <item name="email_log" xsi:type="object" sortOrder="110">Hryvinskyi\EmailLogger\Model\Retention\EmailLogPurger</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- The rows of the Emails grid: the logged mails' table, read through its resource model for the mass actions -->
+    <type name="Hryvinskyi\EmailLogger\Model\ResourceModel\EmailLogEntry\Grid\Collection">
+        <arguments>
+            <argument name="mainTable" xsi:type="const">Hryvinskyi\EmailLogger\Model\Storage\EntryTable::TABLE</argument>
+            <argument name="resourceModel" xsi:type="string">Hryvinskyi\EmailLogger\Model\ResourceModel\EmailLogEntry</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
+        <arguments>
+            <argument name="collections" xsi:type="array">
+                <item name="hryvinskyi_email_logger_log_listing_data_source" xsi:type="string">Hryvinskyi\EmailLogger\Model\ResourceModel\EmailLogEntry\Grid\Collection</item>
+            </argument>
         </arguments>
     </type>
 </config>

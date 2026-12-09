@@ -1,38 +1,114 @@
 <?xml version="1.0"?>
 <!--
 /**
- * Copyright (c) 2024. Volodymyr Hryvinskyi.  All rights reserved.
- * @author: <mailto:volodymyr@hryvinskyi.com>
- * @github: <https://github.com/hryvinskyi>
+ * Copyright (c) 2024-2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
  */
 -->
-
 <schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
-    <table name="hryvinskyi_email_log" resource="default" engine="innodb" comment="Hryvinskyi Email Log Table">
+    <table name="hryvinskyi_email_log" resource="default" engine="innodb" comment="Logged Emails">
         <column xsi:type="int" name="log_entry_id" unsigned="true" nullable="false" identity="true" comment="Log Id"/>
         <column xsi:type="text" name="email_sender" nullable="false" comment="Sender"/>
-        <column xsi:type="text" name="email_recipient" nullable="false" comment="Recipient"/>
-        <column xsi:type="text" name="email_bcc" nullable="true" comment="Bcc"/>
-        <column xsi:type="text" name="email_cc" nullable="true" comment="Bcc"/>
+        <column xsi:type="text" name="email_recipient" nullable="false" comment="To Recipients"/>
+        <column xsi:type="text" name="email_cc" nullable="true" comment="Cc Recipients"/>
+        <column xsi:type="text" name="email_bcc" nullable="true" comment="Bcc Recipients"/>
         <column xsi:type="text" name="email_subject" nullable="false" comment="Subject"/>
-        <column xsi:type="text" name="email_content" nullable="true" comment="Content"/>
+        <column xsi:type="mediumtext" name="email_content" nullable="true" comment="Content"/>
+        <column xsi:type="varchar" name="content_type" nullable="true" length="8" comment="Content Type"/>
         <column xsi:type="int" name="store_id" nullable="false" comment="Store Id"/>
-        <column xsi:type="text" name="sending_status" nullable="false" comment="Status"/>
-        <column xsi:type="text" name="sending_message" nullable="true" comment="Sending Message"/>
-        <column xsi:type="timestamp" name="time_of_sending_mail" nullable="false" default="CURRENT_TIMESTAMP" on_update="false" comment="Created At"/>
+        <column xsi:type="varchar" name="sending_status" nullable="false" length="16" comment="Status"/>
+        <column xsi:type="text" name="sending_message" nullable="true" comment="Reason"/>
+        <column xsi:type="timestamp" name="time_of_sending_mail" nullable="false" default="CURRENT_TIMESTAMP"
+                on_update="false" comment="Sent At"/>
+        <column xsi:type="int" name="activity_id" unsigned="true" nullable="true"
+                comment="Activity the email is journaled as"/>
+        <column xsi:type="varchar" name="correlation_id" nullable="true" length="64"
+                comment="Operation the email was sent in"/>
+        <column xsi:type="int" name="resent_from_entry_id" unsigned="true" nullable="true"
+                comment="Logged email this one resent"/>
 
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="log_entry_id"/>
         </constraint>
+        <constraint xsi:type="unique" referenceId="HRYVINSKYI_EMAIL_LOG_ACTIVITY_ID">
+            <column name="activity_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="HRYVINSKYI_EMAIL_LOG_ACTIVITY_ID_HRYVINSKYI_ACTIVITY_LOG_ENTT_ID"
+                    table="hryvinskyi_email_log" column="activity_id"
+                    referenceTable="hryvinskyi_activity_log" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="FK_243835F04D7BA6C226416B43FD13BFE6"
+                    table="hryvinskyi_email_log" column="resent_from_entry_id"
+                    referenceTable="hryvinskyi_email_log" referenceColumn="log_entry_id" onDelete="SET NULL"/>
 
-        <index referenceId="EMAIL_LOG_RECIPIENT_SUBJECT_BCC" indexType="fulltext">
+        <index referenceId="HRYVINSKYI_EMAIL_LOG_SENDING_STATUS_TIME_OF_SENDING_MAIL" indexType="btree">
+            <column name="sending_status"/>
+            <column name="time_of_sending_mail"/>
+        </index>
+        <index referenceId="HRYVINSKYI_EMAIL_LOG_STORE_ID" indexType="btree">
+            <column name="store_id"/>
+        </index>
+        <index referenceId="HRYVINSKYI_EMAIL_LOG_RESENT_FROM_ENTRY_ID" indexType="btree">
+            <column name="resent_from_entry_id"/>
+        </index>
+        <index referenceId="HRYVINSKYI_EMAIL_LOG_TIME_OF_SENDING_MAIL" indexType="btree">
+            <column name="time_of_sending_mail"/>
+        </index>
+        <index referenceId="FTI_A6865BA25D79BAF7DDEFB519FBC2A960" indexType="fulltext">
             <column name="email_sender"/>
             <column name="email_recipient"/>
+            <column name="email_cc"/>
             <column name="email_bcc"/>
             <column name="email_subject"/>
-            <column name="email_content"/>
             <column name="sending_message"/>
+        </index>
+    </table>
+
+    <table name="hryvinskyi_email_log_address" resource="default" engine="innodb" comment="Logged Email Addresses">
+        <column xsi:type="int" name="address_id" unsigned="true" nullable="false" identity="true" comment="Address Id"/>
+        <column xsi:type="int" name="log_entry_id" unsigned="true" nullable="false" comment="Logged Email Id"/>
+        <column xsi:type="varchar" name="role" nullable="false" length="8" comment="Header the Address Was Named In"/>
+        <column xsi:type="varchar" name="email" nullable="false" length="255" comment="Address, Lower Case"/>
+        <column xsi:type="varchar" name="name" nullable="true" length="255" comment="Display Name"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="address_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="FK_A97F43A526C9197EE05A0C976250A513"
+                    table="hryvinskyi_email_log_address" column="log_entry_id"
+                    referenceTable="hryvinskyi_email_log" referenceColumn="log_entry_id" onDelete="CASCADE"/>
+
+        <index referenceId="HRYVINSKYI_EMAIL_LOG_ADDRESS_EMAIL" indexType="btree">
+            <column name="email"/>
+        </index>
+        <index referenceId="HRYVINSKYI_EMAIL_LOG_ADDRESS_LOG_ENTRY_ID" indexType="btree">
+            <column name="log_entry_id"/>
+        </index>
+    </table>
+
+    <table name="hryvinskyi_email_log_attachment" resource="default" engine="innodb"
+           comment="Logged Email Attachments">
+        <column xsi:type="int" name="attachment_id" unsigned="true" nullable="false" identity="true"
+                comment="Attachment Id"/>
+        <column xsi:type="int" name="log_entry_id" unsigned="true" nullable="false" comment="Logged Email Id"/>
+        <column xsi:type="varchar" name="file_name" nullable="false" length="255" comment="File Name"/>
+        <column xsi:type="varchar" name="content_type" nullable="false" length="128" comment="Media Type"/>
+        <column xsi:type="varchar" name="disposition" nullable="false" length="16"
+                comment="Attached or Shown Inside the Body"/>
+        <column xsi:type="varchar" name="content_id" nullable="true" length="255" comment="Content-ID"/>
+        <column xsi:type="int" name="size" unsigned="true" nullable="true" comment="Size as Sent, in Bytes"/>
+        <column xsi:type="mediumblob" name="content" nullable="true" comment="Saved Bytes"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="attachment_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="FK_E1C8FD9C0529792F9EE71BBF711D4B01"
+                    table="hryvinskyi_email_log_attachment" column="log_entry_id"
+                    referenceTable="hryvinskyi_email_log" referenceColumn="log_entry_id" onDelete="CASCADE"/>
+
+        <index referenceId="HRYVINSKYI_EMAIL_LOG_ATTACHMENT_LOG_ENTRY_ID" indexType="btree">
+            <column name="log_entry_id"/>
         </index>
     </table>
 </schema>

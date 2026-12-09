@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="Hryvinskyi_EmailLogger::css/email-panel.css"/>
+    </head>
+    <body>
+        <referenceBlock name="activity.channel.fallback" remove="true"/>
+        <referenceContainer name="activity.channel.panel">
+            <block class="Magento\Framework\View\Element\Template" name="email.logger.panel"
+                   template="Hryvinskyi_EmailLogger::activity/email-panel.phtml"
+                   aclResource="Hryvinskyi_EmailLogger::logs">
+                <arguments>
+                    <argument name="panel" xsi:type="object">Hryvinskyi\EmailLogger\ViewModel\EmailPanel</argument>
+                    <argument name="resend" xsi:type="object">Hryvinskyi\EmailLogger\ViewModel\ResendPanel</argument>
+                </arguments>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

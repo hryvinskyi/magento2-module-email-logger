@@ -1,184 +1,170 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0"?>
 <!--
 /**
- * Copyright (c) 2024. Volodymyr Hryvinskyi.  All rights reserved.
- * @author: <mailto:volodymyr@hryvinskyi.com>
- * @github: <https://github.com/hryvinskyi>
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
  */
 -->
-
+<!-- The Emails grid. It has no content column: the grid's rows never carry a message's content -->
 <listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
     <argument name="data" xsi:type="array">
         <item name="js_config" xsi:type="array">
             <item name="provider" xsi:type="string">hryvinskyi_email_logger_log_listing.hryvinskyi_email_logger_log_listing_data_source</item>
-            <item name="deps" xsi:type="string">hryvinskyi_email_logger_log_listing.hryvinskyi_email_logger_log_listing_data_source</item>
         </item>
-        <item name="spinner" xsi:type="string">hryvinskyi_email_logger_log_columns</item>
     </argument>
-    <dataSource name="hryvinskyi_email_logger_log_listing_data_source">
-        <argument name="dataProvider" xsi:type="configurableObject">
-            <argument name="class" xsi:type="string">Magento\Framework\View\Element\UiComponent\DataProvider\DataProvider</argument>
-            <argument name="name" xsi:type="string">hryvinskyi_email_logger_log_listing_data_source</argument>
-            <argument name="primaryFieldName" xsi:type="string">log_entry_id</argument>
-            <argument name="requestFieldName" xsi:type="string">id</argument>
-            <argument name="data" xsi:type="array">
-                <item name="config" xsi:type="array">
-                    <item name="component" xsi:type="string">Magento_Ui/js/grid/provider</item>
-                    <item name="update_url" xsi:type="url" path="mui/index/render"/>
-                    <item name="storageConfig" xsi:type="array">
-                        <item name="indexField" xsi:type="string">log_entry_id</item>
-                    </item>
-                </item>
-            </argument>
-        </argument>
+
+    <settings>
+        <spinner>hryvinskyi_email_logger_log_columns</spinner>
+        <deps>
+            <dep>hryvinskyi_email_logger_log_listing.hryvinskyi_email_logger_log_listing_data_source</dep>
+        </deps>
+    </settings>
+
+    <dataSource name="hryvinskyi_email_logger_log_listing_data_source" component="Magento_Ui/js/grid/provider">
+        <settings>
+            <storageConfig>
+                <param name="indexField" xsi:type="string">log_entry_id</param>
+            </storageConfig>
+            <updateUrl path="mui/index/render"/>
+        </settings>
+        <aclResource>Hryvinskyi_EmailLogger::logs</aclResource>
+        <dataProvider class="Magento\Framework\View\Element\UiComponent\DataProvider\DataProvider"
+                      name="hryvinskyi_email_logger_log_listing_data_source">
+            <settings>
+                <requestFieldName>id</requestFieldName>
+                <primaryFieldName>log_entry_id</primaryFieldName>
+            </settings>
+        </dataProvider>
     </dataSource>
+
     <listingToolbar name="listing_top">
-        <argument name="data" xsi:type="array">
-            <item name="config" xsi:type="array">
-                <item name="sticky" xsi:type="boolean">true</item>
-            </item>
-        </argument>
         <bookmark name="bookmarks"/>
         <columnsControls name="columns_controls"/>
-        <exportButton class="Magento\Ui\Component\ExportButton">
-            <argument name="data" xsi:type="array">
-                <item name="config" xsi:type="array">
-                    <item name="options" xsi:type="array">
-                        <item name="csv" xsi:type="array">
-                            <item name="value" xsi:type="string">csv</item>
-                            <item name="label" xsi:type="string" translate="true">CSV</item>
-                            <item name="url" xsi:type="string">mui/export/gridToCsv</item>
-                        </item>
-                        <item name="xml" xsi:type="array">
-                            <item name="value" xsi:type="string">xml</item>
-                            <item name="label" xsi:type="string" translate="true">Excel XML</item>
-                            <item name="url" xsi:type="string">mui/export/gridToXml</item>
-                        </item>
-                    </item>
-                </item>
-            </argument>
-        </exportButton>
         <filterSearch name="fulltext"/>
-        <filters name="listing_filters">
-            <argument name="data" xsi:type="array">
-                <item name="config" xsi:type="array">
-                    <item name="templates" xsi:type="array">
-                        <item name="filters" xsi:type="array">
-                            <item name="select" xsi:type="array">
-                                <item name="component" xsi:type="string">Magento_Ui/js/form/element/ui-select</item>
-                                <item name="template" xsi:type="string">ui/grid/filters/elements/ui-select</item>
-                            </item>
-                        </item>
-                    </item>
-                </item>
-            </argument>
-        </filters>
-        <massaction name="listing_massaction">
+        <filters name="listing_filters"/>
+        <massaction name="listing_massaction" component="Magento_Ui/js/grid/tree-massactions"
+                    class="Hryvinskyi\ActivityLog\Ui\Component\AclMassAction">
             <action name="delete">
                 <argument name="data" xsi:type="array">
                     <item name="config" xsi:type="array">
-                        <item name="type" xsi:type="string">delete</item>
-                        <item name="label" xsi:type="string" translate="true">Delete</item>
-                        <item name="url" xsi:type="url" path="hryvinskyi_email_log/index/massDelete"/>
-                        <item name="confirm" xsi:type="array">
-                            <item name="title" xsi:type="string" translate="true">Delete items</item>
-                            <item name="message" xsi:type="string" translate="true">Are you sure you want to delete selected items?</item>
+                        <item name="aclResources" xsi:type="array">
+                            <item name="emails" xsi:type="string">Hryvinskyi_EmailLogger::delete</item>
+                            <item name="activities" xsi:type="string">Hryvinskyi_ActivityLog::delete</item>
                         </item>
                     </item>
                 </argument>
+                <settings>
+                    <confirm>
+                        <message translate="true">Delete the selected email logs and their activities?</message>
+                        <title translate="true">Delete email logs</title>
+                    </confirm>
+                    <url path="hryvinskyi_email_log/log/massDelete"/>
+                    <type>delete</type>
+                    <label translate="true">Delete</label>
+                </settings>
             </action>
         </massaction>
         <paging name="listing_paging"/>
     </listingToolbar>
+
     <columns name="hryvinskyi_email_logger_log_columns">
         <selectionsColumn name="ids">
-            <argument name="data" xsi:type="array">
-                <item name="config" xsi:type="array">
-                    <item name="indexField" xsi:type="string">log_entry_id</item>
-                </item>
-            </argument>
+            <settings>
+                <indexField>log_entry_id</indexField>
+            </settings>
         </selectionsColumn>
-        <column name="log_entry_id" sortOrder="100">
+
+        <column name="log_entry_id">
             <settings>
                 <filter>textRange</filter>
                 <label translate="true">ID</label>
                 <sorting>desc</sorting>
             </settings>
         </column>
-        <column name="email_sender" sortOrder="200">
+
+        <column name="email_sender">
             <settings>
                 <filter>text</filter>
-                <label translate="true">Email Sender</label>
+                <label translate="true">Sender</label>
             </settings>
         </column>
-        <column name="email_recipient" sortOrder="300">
+
+        <column name="email_recipient">
             <settings>
                 <filter>text</filter>
-                <label translate="true">Email Recipient</label>
+                <label translate="true">Recipient</label>
             </settings>
         </column>
-        <column name="email_bcc" sortOrder="400">
+
+        <column name="email_cc">
             <settings>
                 <filter>text</filter>
-                <label translate="true">Email Bcc</label>
+                <label translate="true">Cc</label>
                 <visible>false</visible>
             </settings>
         </column>
-        <column name="email_cc" sortOrder="500">
+
+        <column name="email_bcc">
             <settings>
                 <filter>text</filter>
-                <label translate="true">Email Cc</label>
+                <label translate="true">Bcc</label>
                 <visible>false</visible>
             </settings>
         </column>
-        <column name="email_subject" sortOrder="600">
+
+        <column name="email_subject">
             <settings>
                 <filter>text</filter>
-                <label translate="true">Email Subject</label>
+                <label translate="true">Subject</label>
             </settings>
         </column>
-        <column name="store_id" class="Magento\Store\Ui\Component\Listing\Column\Store" sortOrder="700">
+
+        <column name="store_id" class="Magento\Store\Ui\Component\Listing\Column\Store">
             <settings>
+                <filter>select</filter>
+                <options class="Magento\Store\Ui\Component\Listing\Column\Store\Options"/>
+                <dataType>select</dataType>
                 <label translate="true">Store View</label>
                 <bodyTmpl>ui/grid/cells/html</bodyTmpl>
                 <sortable>false</sortable>
             </settings>
         </column>
-        <column name="sending_status" component="Hryvinskyi_EmailLogger/js/grid/columns/sending_status" sortOrder="800">
+
+        <column name="sending_status" component="Magento_Ui/js/grid/columns/select">
             <settings>
-                <label translate="true">Sending Status</label>
+                <filter>select</filter>
+                <options class="Hryvinskyi\EmailLogger\Model\Source\EmailStatusOptions"/>
+                <dataType>select</dataType>
+                <label translate="true">Status</label>
             </settings>
         </column>
-        <column name="sending_message" sortOrder="900">
+
+        <column name="sending_message">
             <settings>
                 <filter>text</filter>
-                <label translate="true">Sending Message</label>
+                <label translate="true">Reason</label>
                 <visible>false</visible>
             </settings>
         </column>
-        <column name="time_of_sending_mail" class="Magento\Ui\Component\Listing\Columns\Date" component="Magento_Ui/js/grid/columns/date" sortOrder="1000">
+
+        <column name="time_of_sending_mail" class="Magento\Ui\Component\Listing\Columns\Date"
+                component="Magento_Ui/js/grid/columns/date">
             <settings>
                 <filter>dateRange</filter>
                 <dataType>date</dataType>
-                <label translate="true">Time Of Sending Mail</label>
-                <sorting>desc</sorting>
+                <label translate="true">Sent At</label>
+                <timezone>true</timezone>
             </settings>
         </column>
-        <column name="email_content" sortOrder="1200">
+
+        <actionsColumn name="actions" class="Hryvinskyi\EmailLogger\Ui\Component\Listing\Column\Actions">
             <settings>
-                <filter>text</filter>
-                <label translate="true">Email Content</label>
-                <visible>false</visible>
-                <sortable>false</sortable>
+                <indexField>log_entry_id</indexField>
+                <resizeEnabled>false</resizeEnabled>
+                <resizeDefaultWidth>107</resizeDefaultWidth>
             </settings>
-        </column>
-        <actionsColumn name="actions" class="\Hryvinskyi\EmailLogger\Ui\Component\Listing\Columns\LogActions" sortOrder="1100">
-            <argument name="data" xsi:type="array">
-                <item name="config" xsi:type="array">
-                    <item name="indexField" xsi:type="string">log_entry_id</item>
-                </item>
-            </argument>
         </actionsColumn>
     </columns>
 </listing>

@@ -1,0 +1,180 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+declare(strict_types=1);
+
+use Hryvinskyi\EmailLogger\Api\Data\AddressRole;
+use Hryvinskyi\EmailLogger\ViewModel\EmailPanel;
+use Hryvinskyi\EmailLogger\ViewModel\ResendPanel;
+use Magento\Framework\Escaper;
+use Magento\Framework\View\Element\Template;
+
+/**
+ * The logged mail of an "email" activity. Its content is shown only inside a frame whose empty sandbox lets it run
+ * no script, submit no form and reach neither the admin's origin nor its cookies.
+ *
+ * The resend form sits closed inside a disclosure, so resending takes two deliberate clicks and no script.
+ *
+ * @var Template $block
+ * @var Escaper $escaper
+ */
+
+$panel = $block->getData('panel');
+$resend = $block->getData('resend');
+if (!$panel instanceof EmailPanel || !$resend instanceof ResendPanel) {
+    return;
+}
+$entry = $panel->entry();
+?>
+<?php if ($entry === null): ?>
+    <section class="activity-section email-panel">
+        <div class="activity-section__header">
+            <span class="activity-section__title"><?= $escaper->escapeHtml(__('Email')) ?></span>
+        </div>
+        <p class="activity-section__note">
+            <?= $escaper->escapeHtml(__('The email of this activity has been removed.')) ?>
+        </p>
+    </section>
+    <?php return; ?>
+<?php endif; ?>
+<?php
+$details = [
+    ['label' => __('From'), 'value' => $entry->getSender()],
+    ['label' => __('To'), 'value' => $entry->getRecipients()],
+    ['label' => __('Cc'), 'value' => $entry->getCc()],
+    ['label' => __('Bcc'), 'value' => $entry->getBcc()],
+    ['label' => __('Reply-To'), 'value' => $panel->addresses($entry, AddressRole::ReplyTo)],
+    ['label' => __('Subject'), 'value' => $entry->getSubject()],
+    ['label' => __('Store View'), 'value' => $panel->storeView($entry)],
+    ['label' => __('Sent At'), 'value' => $panel->sentAt($entry)],
+    ['label' => __('Status'), 'value' => $panel->status($entry)],
+    ['label' => __('Reason'), 'value' => (string) $entry->getStatusMessage()],
+];
+$files = $panel->attachments($entry);
+$resentFrom = $resend->resentFrom($entry);
+?>
+<section class="activity-section email-panel">
+    <div class="activity-section__header">
+        <span class="activity-section__title"><?= $escaper->escapeHtml(__('Email')) ?></span>
+        <span class="activity-section__note"><?= $escaper->escapeHtml(__('the logged message')) ?></span>
+    </div>
+
+    <div class="email-panel__body">
+        <table class="email-pairs">
+            <tbody>
+            <?php foreach ($details as $detail): ?>
+                <?php if ($detail['value'] === ''): ?>
+                    <?php continue; ?>
+                <?php endif; ?>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml($detail['label']) ?></th>
+                    <td><?= $escaper->escapeHtml($detail['value']) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            <?php if ($resentFrom !== null): ?>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('Resent From')) ?></th>
+                    <td>
+                        <a href="<?= $escaper->escapeUrl($resentFrom['url']) ?>">
+                            <?= $escaper->escapeHtml($resentFrom['label']) ?>
+                        </a>
+                    </td>
+                </tr>
+            <?php endif; ?>
+            </tbody>
+        </table>
+
+        <?php if ($files !== []): ?>
+            <h3 class="email-heading"><?= $escaper->escapeHtml(__('Files')) ?></h3>
+            <table class="email-files">
+                <tbody>
+                <?php foreach ($files as $file): ?>
+                    <tr>
+                        <th scope="row"><?= $escaper->escapeHtml($file['name']) ?></th>
+                        <td><?= $escaper->escapeHtml($file['type']) ?></td>
+                        <td><?= $escaper->escapeHtml($file['size']) ?></td>
+                        <td>
+                            <?php if ($file['url'] !== null): ?>
+                                <a href="<?= $escaper->escapeUrl($file['url']) ?>">
+                                    <?= $escaper->escapeHtml(__('Download')) ?>
+                                </a>
+                            <?php elseif (!$file['saved']): ?>
+                                <span class="email-tag"><?= $escaper->escapeHtml(__('not saved')) ?></span>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+
+        <?php if (!$entry->hasContent()): ?>
+            <h3 class="email-heading"><?= $escaper->escapeHtml(__('Content')) ?></h3>
+            <?php
+            $settingsLink = sprintf(
+                '<a href="%s">%s</a>',
+                $escaper->escapeUrl($panel->settingsUrl()),
+                $escaper->escapeHtml(__('Email logging settings'))
+            );
+            $notSaved = $escaper->escapeHtml(
+                __(
+                    "This email's content was not saved. Saving is set in %1; content too large is never saved.",
+                    '{settings}'
+                )
+            );
+            ?>
+            <p class="activity-section__note">
+                <?= /* @noEscape */ str_replace('{settings}', $settingsLink, $notSaved) ?>
+            </p>
+        <?php elseif ($panel->canSeeContent()): ?>
+            <h3 class="email-heading"><?= $escaper->escapeHtml(__('Content')) ?></h3>
+            <iframe class="email-panel__frame" sandbox="" referrerpolicy="no-referrer"
+                    title="<?= $escaper->escapeHtmlAttr(__('Content of the email')) ?>"
+                    srcdoc="<?= $escaper->escapeHtmlAttr($panel->contentDocument($entry)) ?>"></iframe>
+        <?php endif; ?>
+
+        <?php if ($resend->canResend() && !$entry->hasContent()): ?>
+            <p class="activity-section__note">
+                <?= $escaper->escapeHtml(__('This email cannot be resent because its content was not saved.')) ?>
+            </p>
+        <?php elseif ($resend->canResend()): ?>
+            <?php $missingFiles = $resend->missingFiles($entry); ?>
+            <details class="email-resend">
+                <summary class="email-resend__summary"><?= $escaper->escapeHtml(__('Resend this email…')) ?></summary>
+                <form class="email-resend__form" method="post"
+                      action="<?= $escaper->escapeUrl($resend->actionUrl()) ?>">
+                    <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($resend->formKey()) ?>">
+                    <input type="hidden" name="entry_id" value="<?= (int) $entry->getId() ?>">
+                    <?php if ($resend->canChooseRecipient()): ?>
+                        <label class="email-resend__field">
+                            <span><?= $escaper->escapeHtml(__('Send to')) ?></span>
+                            <input type="email" name="recipient" class="admin__control-text"
+                                   placeholder="<?= $escaper->escapeHtmlAttr(__('the original recipients')) ?>">
+                        </label>
+                        <p class="activity-section__note">
+                            <?= $escaper->escapeHtml(__(
+                                'Leave it empty to send the email to its own To, Cc and Bcc addresses.'
+                            )) ?>
+                        </p>
+                    <?php endif; ?>
+                    <p class="activity-section__note">
+                        <?= $escaper->escapeHtml(__(
+                            'The email is sent with the store view\'s current settings and sender identities.'
+                        )) ?>
+                    </p>
+                    <?php if ($missingFiles !== []): ?>
+                        <p class="email-resend__warning"><?= $escaper->escapeHtml(__(
+                            'These attachments were not saved and will be missing: %1',
+                            implode(', ', $missingFiles)
+                        )) ?></p>
+                    <?php endif; ?>
+                    <button type="submit" class="action-secondary"><?= $escaper->escapeHtml(__('Resend')) ?></button>
+                </form>
+            </details>
+        <?php endif; ?>
+    </div>
+</section>

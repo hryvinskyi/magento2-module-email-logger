@@ -1,16 +1,16 @@
 <?xml version="1.0"?>
 <!--
 /**
- * Copyright (c) 2024. Volodymyr Hryvinskyi.  All rights reserved.
- * @author: <mailto:volodymyr@hryvinskyi.com>
- * @github: <https://github.com/hryvinskyi>
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
  */
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
     <menu>
-        <add id="Hryvinskyi_EmailLogger::log" title="Email Logs" translate="title" module="Hryvinskyi_EmailLogger"
-             sortOrder="11" parent="Magento_Backend::marketing_communications" action="hryvinskyi_email_log/index/index"
-             resource="Hryvinskyi_EmailLogger::log"/>
+        <add id="Hryvinskyi_EmailLogger::emails" title="Emails" translate="title"
+             module="Hryvinskyi_EmailLogger" sortOrder="40" parent="Hryvinskyi_ActivityLog::activity_log"
+             action="hryvinskyi_email_log/log/index" resource="Hryvinskyi_EmailLogger::logs"/>
     </menu>
 </config>

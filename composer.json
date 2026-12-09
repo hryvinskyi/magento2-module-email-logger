@@ -1,25 +1,35 @@
 {
-  "name": "hryvinskyi/magento2-module-email-logger",
-  "version": "1.1.0",
-  "description": "N/A",
-  "type": "magento2-module",
-  "require": {
-    "php": "~8.2 || ~8.3 || ~8.4 || ~8.5",
-    "magento/framework": "*"
-  },
-  "license": "MIT",
-  "autoload": {
-    "files": [
-      "registration.php"
+    "name": "hryvinskyi/magento2-module-email-logger",
+    "description": "Logs every email the store sends as an activity of the Activity Log, with its recipients, content and outcome",
+    "type": "magento2-module",
+    "version": "2.0.0",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Volodymyr Hryvinskyi",
+            "email": "volodymyr@hryvinskyi.com"
+        }
     ],
-    "psr-4": {
-      "Hryvinskyi\\EmailLogger\\": ""
+    "require": {
+        "php": "~8.3.0||~8.4.0||~8.5.0",
+        "ext-sodium": "*",
+        "hryvinskyi/magento2-activity-log": "^1.4",
+        "hryvinskyi/magento2-base": "^2.3 || ^3.0",
+        "hryvinskyi/magento2-email-transport": "^1.0",
+        "magento/framework": ">=103.0.8",
+        "magento/module-backend": "*",
+        "magento/module-config": "*",
+        "magento/module-email": "*",
+        "magento/module-store": "*",
+        "magento/module-ui": "*",
+        "symfony/mime": "^6.4 || ^7.4"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Hryvinskyi\\EmailLogger\\": ""
+        }
     }
-  },
-  "authors": [
-    {
-      "name": "Hryvinskyi Volodymyr",
-      "email": "volodymyr@hryvinskyi.com"
-    }
-  ]
 }

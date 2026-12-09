@@ -1,0 +1,26 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+declare(strict_types=1);
+
+use Magento\Framework\Escaper;
+use Magento\Framework\View\Element\Template;
+
+/**
+ * The notice of what became of a resent mail, with the link to the activity the log recorded it as
+ *
+ * @var Template $block
+ * @var Escaper $escaper
+ */
+
+$sentence = $block->getData('sentence');
+$url = $block->getData('url');
+?>
+<?= $escaper->escapeHtml(is_string($sentence) ? $sentence : '') ?>
+<?php if (is_string($url) && $url !== ''): ?>
+    <a href="<?= $escaper->escapeUrl($url) ?>"><?= $escaper->escapeHtml(__('View the new email log')) ?></a>
+<?php endif; ?>

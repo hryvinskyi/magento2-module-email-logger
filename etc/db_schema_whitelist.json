@@ -1,23 +1,71 @@
 {
-  "hryvinskyi_email_log": {
-    "column": {
-      "log_entry_id": true,
-      "email_sender": true,
-      "email_recipient": true,
-      "email_bcc": true,
-      "email_cc": true,
-      "email_subject": true,
-      "email_content": true,
-      "store_id": true,
-      "sending_status": true,
-      "sending_message": true,
-      "time_of_sending_mail": true
+    "hryvinskyi_email_log": {
+        "column": {
+            "log_entry_id": true,
+            "email_sender": true,
+            "email_recipient": true,
+            "email_bcc": true,
+            "email_cc": true,
+            "email_subject": true,
+            "email_content": true,
+            "store_id": true,
+            "sending_status": true,
+            "sending_message": true,
+            "time_of_sending_mail": true,
+            "content_type": true,
+            "activity_id": true,
+            "correlation_id": true,
+            "resent_from_entry_id": true
+        },
+        "index": {
+            "EMAIL_LOG_RECIPIENT_SUBJECT_BCC": true,
+            "HRYVINSKYI_EMAIL_LOG_SENDING_STATUS_TIME_OF_SENDING_MAIL": true,
+            "HRYVINSKYI_EMAIL_LOG_STORE_ID": true,
+            "HRYVINSKYI_EMAIL_LOG_TIME_OF_SENDING_MAIL": true,
+            "FTI_A6865BA25D79BAF7DDEFB519FBC2A960": true,
+            "HRYVINSKYI_EMAIL_LOG_RESENT_FROM_ENTRY_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "HRYVINSKYI_EMAIL_LOG_ACTIVITY_ID": true,
+            "HRYVINSKYI_EMAIL_LOG_ACTIVITY_ID_HRYVINSKYI_ACTIVITY_LOG_ENTT_ID": true,
+            "FK_243835F04D7BA6C226416B43FD13BFE6": true
+        }
     },
-    "index": {
-      "EMAIL_LOG_RECIPIENT_SUBJECT_BCC": true
+    "hryvinskyi_email_log_address": {
+        "column": {
+            "address_id": true,
+            "log_entry_id": true,
+            "role": true,
+            "email": true,
+            "name": true
+        },
+        "index": {
+            "HRYVINSKYI_EMAIL_LOG_ADDRESS_EMAIL": true,
+            "HRYVINSKYI_EMAIL_LOG_ADDRESS_LOG_ENTRY_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "FK_A97F43A526C9197EE05A0C976250A513": true
+        }
     },
-    "constraint": {
-      "PRIMARY": true
+    "hryvinskyi_email_log_attachment": {
+        "column": {
+            "attachment_id": true,
+            "log_entry_id": true,
+            "file_name": true,
+            "content_type": true,
+            "disposition": true,
+            "content_id": true,
+            "size": true,
+            "content": true
+        },
+        "index": {
+            "HRYVINSKYI_EMAIL_LOG_ATTACHMENT_LOG_ENTRY_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "FK_E1C8FD9C0529792F9EE71BBF711D4B01": true
+        }
     }
-  }
 }
