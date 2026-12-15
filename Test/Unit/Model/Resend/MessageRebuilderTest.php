@@ -10,15 +10,25 @@ declare(strict_types=1);
 namespace Hryvinskyi\EmailLogger\Test\Unit\Model\Resend;
 
 use Hryvinskyi\EmailLogger\Api\Data\AddressRole;
+use Hryvinskyi\EmailLogger\Api\Data\EmailAddressInterface;
 use Hryvinskyi\EmailLogger\Api\Data\EmailAttachmentInterface;
 use Hryvinskyi\EmailLogger\Api\Data\EmailStatus;
 use Hryvinskyi\EmailLogger\Model\Data\EmailAddress;
 use Hryvinskyi\EmailLogger\Model\Data\EmailAttachment;
 use Hryvinskyi\EmailLogger\Model\Data\EmailLogEntry;
 use Hryvinskyi\EmailLogger\Model\Resend\MessageRebuilder;
+use Hryvinskyi\EmailLogger\Model\Resend\UnusableAddressException;
 use Hryvinskyi\EmailTransport\Api\Data\AttachmentDisposition;
 use Hryvinskyi\EmailTransport\Api\Data\BodyType;
+use Hryvinskyi\EmailTransport\Api\Data\MailAddressInterface;
+use Hryvinskyi\EmailTransport\Api\Data\MailAddressInterfaceFactory;
+use Hryvinskyi\EmailTransport\Api\Data\MailAttachmentInterface;
+use Hryvinskyi\EmailTransport\Api\Data\MailAttachmentInterfaceFactory;
+use Hryvinskyi\EmailTransport\Api\Data\MailBodyInterfaceFactory;
+use Hryvinskyi\EmailTransport\Exception\UnsupportedMessageException;
 use Hryvinskyi\EmailTransport\Model\Data\MailAddress;
+use Hryvinskyi\EmailTransport\Model\Data\MailAttachment;
+use Hryvinskyi\EmailTransport\Model\Data\MailBody;
 use Magento\Framework\Mail\Address;
 use Magento\Framework\Mail\AddressFactory;
 use Magento\Framework\Mail\EmailMessage;
@@ -30,30 +40,19 @@ use Magento\Framework\Mail\MimeMessageInterfaceFactory;
 use Magento\Framework\Mail\MimePart;
 use Magento\Framework\Mail\MimePartInterface;
 use Magento\Framework\Mail\MimePartInterfaceFactory;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use Symfony\Component\Mime\Address as Mailbox;
-use Symfony\Component\Mime\AddressFactory as MailboxFactory;
-use Symfony\Component\Mime\Part\AbstractPart;
-use Symfony\Component\Mime\Part\DataPart;
-use Symfony\Component\Mime\Part\DataPartFactory;
-use Symfony\Component\Mime\Part\Multipart\MixedPart;
-use Symfony\Component\Mime\Part\Multipart\MixedPartFactory;
-use Symfony\Component\Mime\Part\Multipart\RelatedPart;
-use Symfony\Component\Mime\Part\Multipart\RelatedPartFactory;
-use Symfony\Component\Mime\Part\TextPart;
-use Symfony\Component\Mime\Part\TextPartFactory;
 
 /**
- * A logged mail is rebuilt in the shape a mail client expects: the body alone when no file of it was saved, the body
- * beside the files it shows inside a related part, and the files attached on their own after it in a mixed part
+ * A logged mail is built again with its own sender, recipients, Reply-To and subject, and its content and saved files
+ * are written as its body through the rewrite port; sent to one other address, it goes to that address alone
  *
- * A file is sent the way it was logged: an attached HTML page stays an attached file with its name, and a file shown
- * inside the body keeps the id the body refers to it by, unless that id is one a mail cannot carry.
+ * The shape the body takes around its files is the port's rule and is proven where the port is implemented.
  */
 class MessageRebuilderTest extends TestCase
 {
+    private const HTML = '<p>Your order has shipped.</p><img src="cid:logo@example.com">';
+
     /**
      * @var MimeMessageInterfaceFactory
      */
@@ -64,121 +63,134 @@ class MessageRebuilderTest extends TestCase
      */
     private AddressFactory $addresses;
 
-    private const HTML = '<p>Your order has shipped.</p><img src="cid:logo@example.com">';
-
-    /**
-     * @return array<string, array{BodyType, list<array{EmailAttachmentInterface, string|null}>, string}>
-     */
-    public static function shapes(): array
+    public function testTheMailCarriesTheLoggedAddressesUnderTheirOwnHeadersWithItsSubjectAndContent(): void
     {
-        $pdf = self::file(1, 'invoice-1001.pdf', 'application/pdf', AttachmentDisposition::Attachment);
-        $logo = self::file(2, 'logo.png', 'image/png', AttachmentDisposition::Inline, 'logo@example.com');
+        $rewriter = new RecordingMessageRewriter();
 
-        return [
-            'files listed but none saved: the body alone' => [
-                BodyType::Html,
-                [[$pdf, null], [$logo, null]],
-                'text/html',
-            ],
-            'a plain-text body with no file' => [BodyType::Plain, [], 'text/plain'],
-            'a file shown inside the body: related' => [
-                BodyType::Html,
-                [[$logo, 'PNG']],
-                'related(text/html, inline logo.png image/png <logo@example.com>)',
-            ],
-            'an attached file: mixed' => [
-                BodyType::Html,
-                [[$pdf, '%PDF']],
-                'mixed(text/html, attachment invoice-1001.pdf application/pdf)',
-            ],
-            'a plain-text body with an attached file' => [
-                BodyType::Plain,
-                [[$pdf, '%PDF']],
-                'mixed(text/plain, attachment invoice-1001.pdf application/pdf)',
-            ],
-            'both: mixed around related' => [
-                BodyType::Html,
-                [[$pdf, '%PDF'], [$logo, 'PNG']],
-                'mixed(related(text/html, inline logo.png image/png <logo@example.com>), '
-                    . 'attachment invoice-1001.pdf application/pdf)',
-            ],
-            'an attached HTML page stays an attached file with its name' => [
-                BodyType::Html,
-                [[self::file(3, 'terms.html', 'text/html', AttachmentDisposition::Attachment), '<h1>Terms</h1>']],
-                'mixed(text/html, attachment terms.html text/html)',
-            ],
-            'a file shown inside the body with an id a mail cannot carry is attached without it' => [
-                BodyType::Html,
-                [[self::file(4, 'logo.png', 'image/png', AttachmentDisposition::Inline, 'logo'), 'PNG']],
-                'mixed(text/html, attachment logo.png image/png)',
-            ],
-        ];
+        $mail = $this->rebuilder($rewriter)->rebuild($this->entry([]), 'Your order has shipped.', BodyType::Plain, []);
+
+        self::assertSame([['store@example.com', 'Store']], self::pairs($mail->getFrom()));
+        self::assertSame(
+            [['jane@example.com', 'Jane Doe'], ['second@example.com', null]],
+            self::pairs($mail->getTo())
+        );
+        self::assertSame([['copy@example.com', null]], self::pairs($mail->getCc()));
+        self::assertSame([['hidden@example.com', 'Hidden']], self::pairs($mail->getBcc()));
+        self::assertSame([['support@example.com', 'Support']], self::pairs($mail->getReplyTo()));
+        self::assertSame('Your order', $mail->getSubject());
+        self::assertSame($mail, $rewriter->bodyWrittenTo, 'The body is written to the mail that is handed back.');
+        self::assertNotNull($rewriter->body);
+        self::assertSame(
+            ['Your order has shipped.', BodyType::Plain],
+            [$rewriter->body->getContent(), $rewriter->body->getType()]
+        );
+        self::assertSame([], $rewriter->files);
     }
 
-    /**
-     * @param BodyType $type
-     * @param list<array{EmailAttachmentInterface, string|null}> $files Each file with its saved bytes, or null
-     * @param string $shape
-     */
-    #[DataProvider('shapes')]
-    public function testTheMailTakesTheShapeItsSavedFilesCallFor(BodyType $type, array $files, string $shape): void
+    public function testOnlyTheSavedFilesAreWrittenEachAsItWasLoggedWithItsBytes(): void
     {
-        $saved = [];
-        foreach ($files as [$file, $bytes]) {
-            if ($bytes !== null) {
-                $saved[$file->getId()] = $bytes;
-            }
-        }
+        $rewriter = new RecordingMessageRewriter();
+        $logo = self::file(2, 'logo.png', 'image/png', AttachmentDisposition::Inline, 'logo@example.com');
+        $notSaved = self::file(3, 'terms.pdf', 'application/pdf', AttachmentDisposition::Attachment);
+        $pdf = self::file(4, 'invoice-1001.pdf', 'application/pdf', AttachmentDisposition::Attachment);
 
-        $mail = $this->rebuilder()->rebuild(
-            $this->entry(array_column($files, 0)),
+        $this->rebuilder($rewriter)->rebuild(
+            $this->entry([$logo, $notSaved, $pdf]),
             self::HTML,
-            $type,
-            $saved
+            BodyType::Html,
+            [4 => '%PDF', 2 => 'PNG']
         );
 
-        self::assertInstanceOf(EmailMessage::class, $mail);
-        $body = $mail->getSymfonyMessage()->getBody();
-        self::assertInstanceOf(AbstractPart::class, $body);
-        self::assertSame($shape, self::shape($body));
+        self::assertNotNull($rewriter->body);
+        self::assertSame([self::HTML, BodyType::Html], [$rewriter->body->getContent(), $rewriter->body->getType()]);
+        self::assertSame(
+            [
+                ['logo.png', 'image/png', AttachmentDisposition::Inline, 'logo@example.com', 'PNG'],
+                ['invoice-1001.pdf', 'application/pdf', AttachmentDisposition::Attachment, null, '%PDF'],
+            ],
+            array_map(
+                static fn (MailAttachmentInterface $file): array => [
+                    $file->getFileName(),
+                    $file->getContentType(),
+                    $file->getDisposition(),
+                    $file->getContentId(),
+                    $file->getContent(),
+                ],
+                $rewriter->files
+            )
+        );
     }
 
-    public function testAnAddressAMailCannotCarryIsRefusedBeforeAnythingIsSent(): void
+    public function testAMailSentToOneOtherAddressGoesToThatAddressAloneWithNoCopies(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('qa@@example');
+        $rewriter = new RecordingMessageRewriter();
 
-        $this->rebuilder()->rebuild($this->entry([]), self::HTML, BodyType::Html, [], 'qa@@example');
+        $mail = $this->rebuilder($rewriter)
+            ->rebuild($this->entry([]), self::HTML, BodyType::Html, [], 'qa@example.com');
+
+        self::assertSame([['qa@example.com', null]], self::pairs($mail->getTo()));
+        self::assertSame([], self::pairs($mail->getCc()));
+        self::assertSame([], self::pairs($mail->getBcc()));
+        self::assertSame(
+            ['To' => [['qa@example.com', null]]],
+            array_map(self::pairs(...), $rewriter->recipients),
+            'The address is written through the port, whose mail library checks it.'
+        );
+    }
+
+    public function testAnAddressTheMailLibraryRefusesIsReportedAsAnAddressAMailCannotBeSentTo(): void
+    {
+        $refusal = new UnsupportedMessageException(__('The mail refuses the address of a new recipient.'));
+
+        try {
+            $this->rebuilder(new RecordingMessageRewriter(null, $refusal))
+                ->rebuild($this->entry([]), self::HTML, BodyType::Html, [], 'new@@example.com');
+            self::fail('The address was not refused.');
+        } catch (UnusableAddressException $refused) {
+            self::assertSame('new@@example.com', $refused->getAddress());
+            self::assertSame($refusal, $refused->getPrevious());
+        }
+    }
+
+    public function testAnEmptyAddressIsReportedAsAnAddressAMailCannotBeSentTo(): void
+    {
+        try {
+            $this->rebuilder(new RecordingMessageRewriter())
+                ->rebuild($this->entry([]), self::HTML, BodyType::Html, [], '');
+            self::fail('The empty address was not refused.');
+        } catch (UnusableAddressException $refused) {
+            self::assertSame('', $refused->getAddress());
+        }
+    }
+
+    public function testAMailNoAdapterCanRewriteIsRefusedAsSuchEvenWhenSentToAnotherAddress(): void
+    {
+        $refusal = new UnsupportedMessageException(__('This email cannot be rewritten.'));
+
+        try {
+            $this->rebuilder(new RecordingMessageRewriter($refusal, $refusal))
+                ->rebuild($this->entry([]), self::HTML, BodyType::Html, [], 'qa@example.com');
+            self::fail('The mail was not refused.');
+        } catch (UnsupportedMessageException $refused) {
+            self::assertSame($refusal, $refused);
+        }
     }
 
     /**
-     * The tree of parts in one line
+     * Each address as its email and display name, a blank name read as none
      *
-     * @param AbstractPart $part
-     * @return string
+     * @param array<Address|MailAddressInterface>|null $addresses
+     * @return list<array{string, string|null}>
      */
-    private static function shape(AbstractPart $part): string
+    private static function pairs(?array $addresses): array
     {
-        if ($part instanceof RelatedPart || $part instanceof MixedPart) {
-            return sprintf(
-                '%s(%s)',
-                $part->getMediaSubtype(),
-                implode(', ', array_map(self::shape(...), $part->getParts()))
-            );
-        }
-
-        if ($part instanceof DataPart) {
-            return trim(sprintf(
-                '%s %s %s/%s %s',
-                $part->getDisposition(),
-                $part->getFilename(),
-                $part->getMediaType(),
-                $part->getMediaSubtype(),
-                $part->hasContentId() ? '<' . $part->getContentId() . '>' : ''
-            ));
-        }
-
-        return $part->getMediaType() . '/' . $part->getMediaSubtype();
+        return array_values(array_map(
+            static fn (Address|MailAddressInterface $address): array => [
+                (string) $address->getEmail(),
+                $address->getName() === '' ? null : $address->getName(),
+            ],
+            $addresses ?? []
+        ));
     }
 
     /**
@@ -212,30 +224,40 @@ class MessageRebuilderTest extends TestCase
             activityId: 70,
             correlationId: null,
             sender: 'Store <store@example.com>',
-            recipients: 'Jane Doe <jane@example.com>',
+            recipients: 'Jane Doe <jane@example.com>, <second@example.com>',
             cc: '<copy@example.com>',
-            bcc: '',
+            bcc: 'Hidden <hidden@example.com>',
             subject: 'Your order',
             storeId: 1,
             status: EmailStatus::Sent,
             statusMessage: null,
             sentAt: '2026-01-01 10:00:00',
-            addresses: [
-                new EmailAddress(AddressRole::From, new MailAddress('store@example.com', 'Store')),
-                new EmailAddress(AddressRole::To, new MailAddress('jane@example.com', 'Jane Doe')),
-                new EmailAddress(AddressRole::Cc, new MailAddress('copy@example.com')),
-            ],
+            addresses: array_map(
+                static fn (array $address): EmailAddressInterface => new EmailAddress(
+                    $address[0],
+                    new MailAddress($address[1], $address[2])
+                ),
+                [
+                    [AddressRole::From, 'store@example.com', 'Store'],
+                    [AddressRole::To, 'jane@example.com', 'Jane Doe'],
+                    [AddressRole::To, 'second@example.com', null],
+                    [AddressRole::Cc, 'copy@example.com', null],
+                    [AddressRole::Bcc, 'hidden@example.com', 'Hidden'],
+                    [AddressRole::ReplyTo, 'support@example.com', 'Support'],
+                ]
+            ),
             attachments: $attachments,
             contentType: BodyType::Html
         );
     }
 
     /**
-     * The rebuilder over factories that create the framework's and Symfony's real objects
+     * The rebuilder over the given rewriter and factories that create the framework's real mail objects
      *
+     * @param RecordingMessageRewriter $rewriter
      * @return MessageRebuilder
      */
-    private function rebuilder(): MessageRebuilder
+    private function rebuilder(RecordingMessageRewriter $rewriter): MessageRebuilder
     {
         $mimeParts = $this->createMock(MimePartInterfaceFactory::class);
         $mimeParts->method('create')->willReturnCallback(self::mimePart(...));
@@ -245,28 +267,51 @@ class MessageRebuilderTest extends TestCase
         $this->addresses->method('create')->willReturnCallback(self::address(...));
         $messages = $this->createMock(EmailMessageInterfaceFactory::class);
         $messages->method('create')->willReturnCallback($this->emailMessage(...));
-        $texts = $this->createMock(TextPartFactory::class);
-        $texts->method('create')->willReturnCallback(self::textPart(...));
-        $files = $this->createMock(DataPartFactory::class);
-        $files->method('create')->willReturnCallback(self::dataPart(...));
-        $related = $this->createMock(RelatedPartFactory::class);
-        $related->method('create')->willReturnCallback(self::relatedPart(...));
-        $mixed = $this->createMock(MixedPartFactory::class);
-        $mixed->method('create')->willReturnCallback(self::mixedPart(...));
-        $mailboxes = $this->createMock(MailboxFactory::class);
-        $mailboxes->method('create')->willReturnCallback(self::mailbox(...));
+        $bodies = $this->createMock(MailBodyInterfaceFactory::class);
+        $bodies->method('create')->willReturnCallback(self::mailBody(...));
+        $files = $this->createMock(MailAttachmentInterfaceFactory::class);
+        $files->method('create')->willReturnCallback(self::mailAttachment(...));
+        $mailAddresses = $this->createMock(MailAddressInterfaceFactory::class);
+        $mailAddresses->method('create')->willReturnCallback(self::mailAddress(...));
 
         return new MessageRebuilder(
             $mimeParts,
             $this->mimeMessages,
             $this->addresses,
             $messages,
-            $texts,
+            $rewriter,
+            $bodies,
             $files,
-            $related,
-            $mixed,
-            $mailboxes
+            $mailAddresses
         );
+    }
+
+    /**
+     * @param array{content: string, type: BodyType} $data
+     * @return MailBody
+     */
+    private static function mailBody(array $data): MailBody
+    {
+        return new MailBody(...$data);
+    }
+
+    /**
+     * @param array{fileName: string, contentType: string, disposition: AttachmentDisposition, content: string,
+     *     contentId: string|null} $data
+     * @return MailAttachment
+     */
+    private static function mailAttachment(array $data): MailAttachment
+    {
+        return new MailAttachment(...$data);
+    }
+
+    /**
+     * @param array{email: string, name: string|null} $data
+     * @return MailAddress
+     */
+    private static function mailAddress(array $data): MailAddress
+    {
+        return new MailAddress(...$data);
     }
 
     /**
@@ -308,50 +353,5 @@ class MessageRebuilderTest extends TestCase
             'addressFactory' => $this->addresses,
             'logger' => new NullLogger(),
         ]);
-    }
-
-    /**
-     * @param array{body: string, charset: string, subtype: string, encoding: string} $data
-     * @return TextPart
-     */
-    private static function textPart(array $data): TextPart
-    {
-        return new TextPart(...$data);
-    }
-
-    /**
-     * @param array{body: string, filename: string, contentType: string} $data
-     * @return DataPart
-     */
-    private static function dataPart(array $data): DataPart
-    {
-        return new DataPart(...$data);
-    }
-
-    /**
-     * @param array{mainPart: AbstractPart, part: AbstractPart, parts: list<AbstractPart>} $data
-     * @return RelatedPart
-     */
-    private static function relatedPart(array $data): RelatedPart
-    {
-        return new RelatedPart($data['mainPart'], $data['part'], ...$data['parts']);
-    }
-
-    /**
-     * @param array{parts: list<AbstractPart>} $data
-     * @return MixedPart
-     */
-    private static function mixedPart(array $data): MixedPart
-    {
-        return new MixedPart(...$data['parts']);
-    }
-
-    /**
-     * @param array{address: string} $data
-     * @return Mailbox
-     */
-    private static function mailbox(array $data): Mailbox
-    {
-        return new Mailbox(...$data);
     }
 }

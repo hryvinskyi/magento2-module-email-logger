@@ -29,12 +29,12 @@ namespace Hryvinskyi\EmailLogger\Model\Migration;
  */
 class MultipartReader
 {
-    private const string FIRST_DELIMITER = '/\A--([0-9A-Za-z\'()+_,\-.\/:=?]{1,70})[ \t]*\r?\n/';
-    private const string BOUNDARY_PARAMETER = '/;\s*boundary\s*=\s*(?:"([^"]+)"|([^\s;]+))/i';
-    private const string HEADER_CONTINUATION = '/\r?\n[ \t]+/';
-    private const string HEADER_END = '/\r?\n\r?\n/';
-    private const string LINE_BREAK = '/\r?\n/';
-    private const string BASE64_LINE_SPACE = " \t\r\n";
+    private const FIRST_DELIMITER = '/\A--([0-9A-Za-z\'()+_,\-.\/:=?]{1,70})[ \t]*\r?\n/';
+    private const BOUNDARY_PARAMETER = '/;\s*boundary\s*=\s*(?:"([^"]+)"|([^\s;]+))/i';
+    private const HEADER_CONTINUATION = '/\r?\n[ \t]+/';
+    private const HEADER_END = '/\r?\n\r?\n/';
+    private const LINE_BREAK = '/\r?\n/';
+    private const BASE64_LINE_SPACE = " \t\r\n";
 
     /**
      * The parts that hold no other parts, in the order they were written, or null for text that is no multipart body

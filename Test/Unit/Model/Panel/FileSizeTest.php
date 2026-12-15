@@ -32,6 +32,9 @@ class FileSizeTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider sizes
+     */
     #[DataProvider('sizes')]
     public function testTheSizeIsShownInTheLargestUnitItReaches(int $bytes, string $shown): void
     {

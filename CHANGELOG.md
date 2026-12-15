@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-16
+
+### Changed
+- Runs on Magento 2.4.6 or later (`magento/framework` 103.0.6) and PHP 8.1 or later, on either mail library Magento
+  builds its mail with: laminas-mail (2.4.7 and earlier) or Symfony Mime (2.4.8 and later).
+- Requires `hryvinskyi/magento2-email-transport` `^1.1`. The module reads mail only through that module's reader, and
+  a resend builds the new email through its rewrite port: recipients, subject, Reply-To, the saved content and the
+  saved files, with an inline image still shown inside the content.
+- A resend of an email no adapter of the email transport module can rewrite is refused with the port's reason, and
+  nothing is sent.
+- The admin notices of the resend and mass-delete actions are passed to the message manager as text; their wording
+  is unchanged.
+
 ## [2.0.1] - 2026-12-09
 
 ### Added

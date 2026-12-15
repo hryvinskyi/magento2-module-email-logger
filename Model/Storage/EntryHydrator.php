@@ -33,12 +33,12 @@ class EntryHydrator
     /**
      * Column the reader selects in place of the content: whether the row has any
      */
-    public const string HAS_CONTENT = 'has_content';
+    public const HAS_CONTENT = 'has_content';
 
     /**
      * Column the reader selects in place of a file's bytes: whether the row has any
      */
-    public const string IS_SAVED = 'is_saved';
+    public const IS_SAVED = 'is_saved';
 
     /**
      * @param EmailLogEntryInterfaceFactory $entryFactory

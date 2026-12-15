@@ -33,7 +33,7 @@ use PHPUnit\Framework\TestCase;
  */
 class LegacyActivityTest extends TestCase
 {
-    private const int CLOCK_MS = 1767261600000;
+    private const CLOCK_MS = 1767261600000;
 
     /**
      * @return array<string, array{string}>
@@ -46,6 +46,9 @@ class LegacyActivityTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider unreadableTimes
+     */
     #[DataProvider('unreadableTimes')]
     public function testAMailWhoseTimeCannotBeReadIsJournaledAtTheClocksInstant(string $sentAt): void
     {

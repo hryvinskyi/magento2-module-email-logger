@@ -20,18 +20,26 @@ use Hryvinskyi\EmailLogger\Model\Storage\EntryWriter;
 use Hryvinskyi\EmailLogger\Model\Storage\StoredValueLimit;
 use Hryvinskyi\EmailTransport\Api\Data\AttachmentDisposition;
 use Hryvinskyi\EmailTransport\Api\Data\BodyType;
+use Hryvinskyi\EmailTransport\Api\Data\MailAddressInterfaceFactory;
+use Hryvinskyi\EmailTransport\Api\Data\MailAttachmentInterface;
+use Hryvinskyi\EmailTransport\Api\Data\RecipientHeader;
 use Hryvinskyi\EmailTransport\Api\DeliveryNoteFactoryInterface;
 use Hryvinskyi\EmailTransport\Api\DeliveryNotesInterface;
+use Hryvinskyi\EmailTransport\Api\MessageRewriterInterface;
+use Hryvinskyi\EmailTransport\Model\Symfony\SymfonyMessageSource;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
-use Magento\Framework\Mail\EmailMessage;
 use Magento\Framework\Mail\EmailMessageInterface;
+use Magento\Framework\Mail\MimeInterface;
+use Magento\Framework\Mail\MimePartInterfaceFactory;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\TestFramework\Fixture\Config;
 use Magento\TestFramework\Fixture\DbIsolation;
 use Magento\TestFramework\Helper\Bootstrap;
 use Symfony\Component\Mime\Part\DataPart;
+use Symfony\Component\Mime\Part\Multipart\MixedPart;
+use Symfony\Component\Mime\Part\TextPart;
 
 /**
  * Every mail the store hands to the mail transport is logged as an activity of the "email" channel with its entry, and
@@ -61,7 +69,7 @@ class MailRecordingTest extends MailSendingTestCase
         $this->transport($mail)->sendMessage();
 
         $after = gmdate('Y-m-d H:i:s');
-        self::assertSame([$mail], $this->delivered);
+        self::assertSame([$mail], $this->delivered());
         $activity = $this->onlyNewEmailActivity();
         self::assertSame(Outcome::Success, $activity->getOutcome());
         self::assertSame(self::SUBJECT, $activity->getAction());
@@ -123,7 +131,7 @@ class MailRecordingTest extends MailSendingTestCase
     #[Config('system/smtp/disable', '0', ScopeInterface::SCOPE_STORE, 'default')]
     public function testAMailLoggedWhileContentSavingIsOffHasNoContentAndKeepsNoFile(): void
     {
-        $this->transport($this->mailCarrying([], [$this->pdf()]))->sendMessage();
+        $this->transport($this->mailCarrying([$this->pdf()]))->sendMessage();
 
         $entry = $this->entryOf($this->onlyNewEmailActivity());
         self::assertSame(EmailStatus::Sent, $entry->getStatus());
@@ -143,9 +151,12 @@ class MailRecordingTest extends MailSendingTestCase
     #[Config('system/smtp/disable', '0', ScopeInterface::SCOPE_STORE, 'default')]
     public function testEveryFileOfAMailIsListedAndItsBytesAreKeptAsTheyWereSent(): void
     {
-        $this->transport($this->mailCarrying([$this->logo()], [$this->pdf()]))->sendMessage();
+        $this->transport($this->mailCarrying([$this->logo(), $this->pdf()]))->sendMessage();
 
         $entry = $this->entryOf($this->onlyNewEmailActivity());
+        $repository = $this->service(EmailLogEntryRepositoryInterface::class);
+        self::assertSame(BodyType::Html, $entry->getContentType());
+        self::assertSame(self::HTML, $repository->getContent($entry->getId()), 'The HTML among the files is saved.');
         self::assertSame(
             [
                 [
@@ -178,7 +189,6 @@ class MailRecordingTest extends MailSendingTestCase
             )
         );
         [$logo, $pdf] = $entry->getAttachments();
-        $repository = $this->service(EmailLogEntryRepositoryInterface::class);
         self::assertSame(self::logoBytes(), $repository->getAttachmentContent($logo->getId()));
         self::assertSame(self::pdfBytes(), $repository->getAttachmentContent($pdf->getId()));
         $download = $repository->getAttachment($pdf->getId());
@@ -203,9 +213,9 @@ class MailRecordingTest extends MailSendingTestCase
         $fits = str_repeat('a', self::ONE_MEGABYTE);
         $tooLarge = str_repeat('b', self::ONE_MEGABYTE + 1);
 
-        $this->transport($this->mailCarrying([], [
-            new DataPart($fits, 'fits.pdf', 'application/pdf'),
-            new DataPart($tooLarge, 'too-large.pdf', 'application/pdf'),
+        $this->transport($this->mailCarrying([
+            $this->file('fits.pdf', 'application/pdf', $fits),
+            $this->file('too-large.pdf', 'application/pdf', $tooLarge),
         ]))->sendMessage();
 
         $entry = $this->entryOf($this->onlyNewEmailActivity());
@@ -234,7 +244,7 @@ class MailRecordingTest extends MailSendingTestCase
     #[Config('system/smtp/disable', '0', ScopeInterface::SCOPE_STORE, 'default')]
     public function testWhileAttachmentSavingIsOffTheFilesAreListedAndNoneIsSaved(): void
     {
-        $this->transport($this->mailCarrying([$this->logo()], [$this->pdf()]))->sendMessage();
+        $this->transport($this->mailCarrying([$this->logo(), $this->pdf()]))->sendMessage();
 
         $entry = $this->entryOf($this->onlyNewEmailActivity());
         self::assertTrue($entry->hasContent(), 'The message itself is still saved.');
@@ -277,7 +287,7 @@ class MailRecordingTest extends MailSendingTestCase
 
         $this->transport($mail)->sendMessage();
 
-        self::assertSame([$mail], $this->delivered);
+        self::assertSame([$mail], $this->delivered());
         self::assertSame([['error', self::LOGGED_ERROR, $storeFailure]], $logger->records);
         $this->assertNothingLogged();
     }
@@ -298,7 +308,7 @@ class MailRecordingTest extends MailSendingTestCase
 
         $this->transport($mail)->sendMessage();
 
-        self::assertSame([$mail], $this->delivered);
+        self::assertSame([$mail], $this->delivered());
         self::assertSame([['error', self::LOGGED_ERROR, $storeFailure]], $logger->records);
         $this->assertNothingLogged();
     }
@@ -312,7 +322,7 @@ class MailRecordingTest extends MailSendingTestCase
     {
         $this->transport($this->mail())->sendMessage();
 
-        self::assertSame([], $this->delivered, 'The store held the mail back.');
+        self::assertSame([], $this->delivered(), 'The store held the mail back.');
         $activity = $this->onlyNewEmailActivity();
         self::assertSame(Outcome::Denied, $activity->getOutcome());
         $entry = $this->entryOf($activity);
@@ -328,13 +338,13 @@ class MailRecordingTest extends MailSendingTestCase
     public function testAMailAnInnerPluginRedirectedIsLoggedWithItsOriginalRecipientsAndWhereItWent(): void
     {
         $this->transport($this->mail(), null, function (EmailMessageInterface $sent): void {
-            self::assertInstanceOf(EmailMessage::class, $sent);
-            $headers = $sent->getSymfonyMessage()->getHeaders();
-            foreach (['To', 'Cc', 'Bcc', 'Subject'] as $header) {
-                $headers->remove($header);
-            }
-            $headers->addMailboxListHeader('To', [self::REDIRECTED_TO]);
-            $headers->addTextHeader('Subject', '[STAGING] ' . self::SUBJECT);
+            $rewriter = $this->service(MessageRewriterInterface::class);
+            $rewriter->replaceRecipients($sent, RecipientHeader::To, [
+                $this->service(MailAddressInterfaceFactory::class)->create(['email' => self::REDIRECTED_TO]),
+            ]);
+            $rewriter->replaceRecipients($sent, RecipientHeader::Cc, []);
+            $rewriter->replaceRecipients($sent, RecipientHeader::Bcc, []);
+            $rewriter->replaceSubject($sent, '[STAGING] ' . self::SUBJECT);
             $this->notes()->add($sent, $this->noteFactory()->redirected([self::REDIRECTED_TO], self::REDIRECT_REASON));
         })->sendMessage();
 
@@ -385,7 +395,7 @@ class MailRecordingTest extends MailSendingTestCase
 
         $this->transport($mail)->sendMessage();
 
-        self::assertSame([$mail], $this->delivered);
+        self::assertSame([$mail], $this->delivered());
         $entry = $this->entryOf($this->onlyNewEmailActivity());
         self::assertSame(EmailStatus::Sent, $entry->getStatus());
         self::assertFalse($entry->hasContent());
@@ -401,11 +411,11 @@ class MailRecordingTest extends MailSendingTestCase
     #[Config('system/smtp/disable', '0', ScopeInterface::SCOPE_STORE, 'default')]
     public function testAFileOverAStreamThatCannotBeRewoundIsSentWholeAndLoggedAsNotSavedOfUnknownSize(): void
     {
-        $file = new DataPart($this->unrewindable(self::pdfBytes()), self::PDF_NAME, 'application/pdf');
+        [$mail, $bytesToSend] = $this->mailCarryingAPdfOver($this->unrewindable(self::pdfBytes()));
 
-        $this->transport($this->mailCarrying([], [$file]))->sendMessage();
+        $this->transport($mail)->sendMessage();
 
-        self::assertSame(self::pdfBytes(), $file->getBody(), 'Every byte of the file is still there to be sent.');
+        self::assertSame(self::pdfBytes(), $bytesToSend(), 'Every byte of the file is still there to be sent.');
         $entry = $this->entryOf($this->onlyNewEmailActivity());
         self::assertSame(
             [[self::PDF_NAME, null, false]],
@@ -444,6 +454,43 @@ class MailRecordingTest extends MailSendingTestCase
     }
 
     /**
+     * The HTML mail with the invoice attached over the stream, built the way a sender on the mail's own model builds it
+     *
+     * A file over a stream has no bytes to hand to the rewrite port, so it is set on the mail in the model the mail
+     * holds: as a part tree of the Symfony message the mail holds, or else as a part of Magento's own beside the HTML
+     * part, which a mail of the older model keeps with every other part it is given.
+     *
+     * @param resource $stream
+     * @return array{EmailMessageInterface, \Closure(): string} The mail, and what reads the file's bytes still to send
+     */
+    private function mailCarryingAPdfOver($stream): array
+    {
+        $mail = $this->mail();
+        $symfonyMessage = $this->service(SymfonyMessageSource::class)->of($mail);
+        if ($symfonyMessage !== null) {
+            $file = new DataPart($stream, self::PDF_NAME, 'application/pdf');
+            $symfonyMessage->setBody(new MixedPart(new TextPart(self::HTML, 'utf-8', 'html'), $file));
+
+            return [$mail, static fn (): string => $file->getBody()];
+        }
+
+        $parts = $this->service(MimePartInterfaceFactory::class);
+        $file = $parts->create([
+            'content' => $stream,
+            'type' => 'application/pdf',
+            'fileName' => self::PDF_NAME,
+            'disposition' => MimeInterface::DISPOSITION_ATTACHMENT,
+            'encoding' => MimeInterface::ENCODING_BASE64,
+            'isStream' => true,
+        ]);
+
+        return [
+            $this->mailOfParts([$parts->create(['content' => self::HTML]), $file]),
+            static fn (): string => $file->getRawContent(),
+        ];
+    }
+
+    /**
      * A stream holding the bytes that, like a pipe or a remote file, can be read once and never rewound
      *
      * @param string $bytes
@@ -463,23 +510,27 @@ class MailRecordingTest extends MailSendingTestCase
     /**
      * An inline image the HTML refers to by its Content-ID
      *
-     * @return DataPart
+     * @return MailAttachmentInterface
      */
-    private function logo(): DataPart
+    private function logo(): MailAttachmentInterface
     {
-        return (new DataPart(self::logoBytes(), self::LOGO_NAME, 'image/png'))
-            ->setContentId(self::LOGO_ID)
-            ->asInline();
+        return $this->file(
+            self::LOGO_NAME,
+            'image/png',
+            self::logoBytes(),
+            AttachmentDisposition::Inline,
+            self::LOGO_ID
+        );
     }
 
     /**
      * An attached invoice
      *
-     * @return DataPart
+     * @return MailAttachmentInterface
      */
-    private function pdf(): DataPart
+    private function pdf(): MailAttachmentInterface
     {
-        return new DataPart(self::pdfBytes(), self::PDF_NAME, 'application/pdf');
+        return $this->file(self::PDF_NAME, 'application/pdf', self::pdfBytes());
     }
 
     /**

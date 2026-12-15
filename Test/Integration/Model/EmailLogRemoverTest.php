@@ -32,24 +32,27 @@ use PHPUnit\Framework\TestCase;
 class EmailLogRemoverTest extends TestCase
 {
     /**
-     * @var EmailEntries
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
+     * @var EmailEntries|null
      */
-    private EmailEntries $entries;
+    private ?EmailEntries $entries = null;
 
     /**
-     * @var EmailLogRemoverInterface
+     * @var EmailLogRemoverInterface|null
      */
-    private EmailLogRemoverInterface $remover;
+    private ?EmailLogRemoverInterface $remover = null;
 
     /**
-     * @var EmailLogEntryRepositoryInterface
+     * @var EmailLogEntryRepositoryInterface|null
      */
-    private EmailLogEntryRepositoryInterface $repository;
+    private ?EmailLogEntryRepositoryInterface $repository = null;
 
     /**
-     * @var ActivityRepositoryInterface
+     * @var ActivityRepositoryInterface|null
      */
-    private ActivityRepositoryInterface $activities;
+    private ?ActivityRepositoryInterface $activities = null;
 
     protected function setUp(): void
     {
@@ -61,11 +64,11 @@ class EmailLogRemoverTest extends TestCase
 
     public function testRemovingJournaledEntriesRemovesTheirActivitiesAndNothingElse(): void
     {
-        [$first, $firstActivity] = $this->entries->journaled($this->entries->mail());
-        [$second, $secondActivity] = $this->entries->journaled($this->entries->mail());
-        [$kept, $keptActivity] = $this->entries->journaled($this->entries->mail());
+        [$first, $firstActivity] = $this->entries()->journaled($this->entries()->mail());
+        [$second, $secondActivity] = $this->entries()->journaled($this->entries()->mail());
+        [$kept, $keptActivity] = $this->entries()->journaled($this->entries()->mail());
 
-        self::assertSame(2, $this->remover->remove([$first, $second]));
+        self::assertSame(2, $this->remover()->remove([$first, $second]));
 
         self::assertFalse($this->entryExists($first));
         self::assertFalse($this->entryExists($second));
@@ -77,10 +80,10 @@ class EmailLogRemoverTest extends TestCase
 
     public function testAnEntryWithoutAnActivityIsRemovedAlone(): void
     {
-        $unjournaled = $this->entries->unjournaled($this->entries->mail());
-        [$kept, $keptActivity] = $this->entries->journaled($this->entries->mail());
+        $unjournaled = $this->entries()->unjournaled($this->entries()->mail());
+        [$kept, $keptActivity] = $this->entries()->journaled($this->entries()->mail());
 
-        self::assertSame(1, $this->remover->remove([$unjournaled]));
+        self::assertSame(1, $this->remover()->remove([$unjournaled]));
 
         self::assertFalse($this->entryExists($unjournaled));
         self::assertTrue($this->entryExists($kept));
@@ -89,7 +92,7 @@ class EmailLogRemoverTest extends TestCase
 
     public function testAnEntryLinkedAfterItWasReadAsUnjournaledIsRemovedWithItsNewActivity(): void
     {
-        $entryId = $this->entries->unjournaled($this->entries->mail());
+        $entryId = $this->entries()->unjournaled($this->entries()->mail());
         $linkedMeanwhile = null;
         $real = $this->service(JournalLinks::class);
         $links = $this->createStub(JournalLinks::class);
@@ -97,7 +100,7 @@ class EmailLogRemoverTest extends TestCase
             function (array $entryIds) use ($real, $entryId, &$linkedMeanwhile): array {
                 $read = $real->of(array_values(array_filter($entryIds, is_int(...))));
                 if ($linkedMeanwhile === null) {
-                    [$linkedMeanwhile, $correlationId] = $this->entries->activity();
+                    [$linkedMeanwhile, $correlationId] = $this->entries()->activity();
                     $resource = $this->service(ResourceConnection::class);
                     $resource->getConnection()->update(
                         $resource->getTableName(EntryTable::TABLE),
@@ -121,7 +124,7 @@ class EmailLogRemoverTest extends TestCase
 
     public function testUnknownIdsRemoveNothing(): void
     {
-        self::assertSame(0, $this->remover->remove([2000000000]));
+        self::assertSame(0, $this->remover()->remove([2000000000]));
     }
 
     /**
@@ -131,7 +134,7 @@ class EmailLogRemoverTest extends TestCase
     private function entryExists(int $entryId): bool
     {
         try {
-            $this->repository->get($entryId);
+            $this->repository()->get($entryId);
 
             return true;
         } catch (NoSuchEntityException) {
@@ -146,7 +149,7 @@ class EmailLogRemoverTest extends TestCase
     private function activityExists(int $activityId): bool
     {
         try {
-            $this->activities->get($activityId);
+            $this->activities()->get($activityId);
 
             return true;
         } catch (NoSuchEntityException) {
@@ -182,5 +185,37 @@ class EmailLogRemoverTest extends TestCase
         self::assertInstanceOf($type, $service);
 
         return $service;
+    }
+
+    /**
+     * @return EmailEntries
+     */
+    private function entries(): EmailEntries
+    {
+        return $this->entries ?? self::fail('The entries are set before each test.');
+    }
+
+    /**
+     * @return EmailLogRemoverInterface
+     */
+    private function remover(): EmailLogRemoverInterface
+    {
+        return $this->remover ?? self::fail('The remover is set before each test.');
+    }
+
+    /**
+     * @return EmailLogEntryRepositoryInterface
+     */
+    private function repository(): EmailLogEntryRepositoryInterface
+    {
+        return $this->repository ?? self::fail('The repository is set before each test.');
+    }
+
+    /**
+     * @return ActivityRepositoryInterface
+     */
+    private function activities(): ActivityRepositoryInterface
+    {
+        return $this->activities ?? self::fail('The activities are set before each test.');
     }
 }

@@ -40,7 +40,7 @@ use Hryvinskyi\EmailTransport\Api\Data\MailSnapshotInterface;
  */
 class EntryAssembler
 {
-    private const string SENT_AT_FORMAT = 'Y-m-d H:i:s';
+    private const SENT_AT_FORMAT = 'Y-m-d H:i:s';
 
     /**
      * @param ConfigInterface $config

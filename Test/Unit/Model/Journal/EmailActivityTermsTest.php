@@ -33,6 +33,9 @@ class EmailActivityTermsTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider statuses
+     */
     #[DataProvider('statuses')]
     public function testEveryStatusHasItsOutcome(EmailStatus $status, Outcome $outcome): void
     {

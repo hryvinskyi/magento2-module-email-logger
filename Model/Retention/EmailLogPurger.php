@@ -32,14 +32,14 @@ use Psr\Log\LoggerInterface;
  */
 class EmailLogPurger implements PurgerInterface
 {
-    private const int DAY_SECONDS = 86_400;
-    private const int BATCH_SIZE = 500;
-    private const string SENT_AT_FORMAT = 'Y-m-d H:i:s';
+    private const DAY_SECONDS = 86_400;
+    private const BATCH_SIZE = 500;
+    private const SENT_AT_FORMAT = 'Y-m-d H:i:s';
 
     /**
      * The store id whose settings are the default scope's
      */
-    private const int DEFAULT_SCOPE_STORE_ID = 0;
+    private const DEFAULT_SCOPE_STORE_ID = 0;
 
     /**
      * @param StoreManagerInterface $storeManager

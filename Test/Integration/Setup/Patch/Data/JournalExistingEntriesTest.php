@@ -37,29 +37,33 @@ use PHPUnit\Framework\TestCase;
 #[DbIsolation(false)]
 class JournalExistingEntriesTest extends TestCase
 {
-    private const string MODULE = 'Hryvinskyi_EmailLogger';
+    private const MODULE = 'Hryvinskyi_EmailLogger';
 
     /**
-     * @var list<string>
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
+     * @var list<string>|null
      */
-    private array $subjects = [];
+    private ?array $subjects = null;
 
     /**
-     * @var LegacyMails
+     * @var LegacyMails|null
      */
-    private LegacyMails $mails;
+    private ?LegacyMails $mails = null;
 
     protected function setUp(): void
     {
         $mails = self::objects()->create(LegacyMails::class);
         self::assertInstanceOf(LegacyMails::class, $mails);
         $this->mails = $mails;
+        $this->subjects = [];
         self::service(ReinitableConfigInterface::class)->setValue(ActivityLogConfig::XML_PATH_ENABLED, '1');
     }
 
     protected function tearDown(): void
     {
-        $this->mails->remove($this->subjects);
+        $this->mails()->remove($this->subjects());
         self::objects()->removeSharedInstance(JournalBackfill::class);
         self::objects()->removeSharedInstance(PatchHistory::class);
         $history = self::objects()->create(PatchHistory::class);
@@ -73,17 +77,17 @@ class JournalExistingEntriesTest extends TestCase
     public function testTheUpgradeCompletesWhenTheJobLinkedAMailFirst(): void
     {
         $this->subjects = ['Upgrade race ' . bin2hex(random_bytes(4)), 'Upgrade next ' . bin2hex(random_bytes(4))];
-        $linkedByTheJob = $this->mails->insert($this->subjects[0]);
-        $next = $this->mails->insert($this->subjects[1]);
-        $stale = $this->mails->asRead($linkedByTheJob, $this->subjects[0]);
-        $jobsActivity = $this->mails->linkedByAnotherRun($stale);
+        $linkedByTheJob = $this->mails()->insert($this->subjects()[0]);
+        $next = $this->mails()->insert($this->subjects()[1]);
+        $stale = $this->mails()->asRead($linkedByTheJob, $this->subjects()[0]);
+        $jobsActivity = $this->mails()->linkedByAnotherRun($stale);
 
         $this->applyThePatchReading($this->sourceReadingBeforeTheJob($stale));
 
-        self::assertSame(1, $this->mails->activitiesNamed($this->subjects[0]), 'Only the job\'s activity is kept.');
-        self::assertSame($jobsActivity, $this->mails->activityIdOf($linkedByTheJob));
-        self::assertSame(1, $this->mails->activitiesNamed($this->subjects[1]), 'The next mail is journaled.');
-        self::assertNotNull($this->mails->activityIdOf($next));
+        self::assertSame(1, $this->mails()->activitiesNamed($this->subjects()[0]), 'Only the job\'s activity is kept.');
+        self::assertSame($jobsActivity, $this->mails()->activityIdOf($linkedByTheJob));
+        self::assertSame(1, $this->mails()->activitiesNamed($this->subjects()[1]), 'The next mail is journaled.');
+        self::assertNotNull($this->mails()->activityIdOf($next));
         self::assertSame(0, self::service(ResourceConnection::class)->getConnection()->getTransactionLevel());
     }
 
@@ -163,5 +167,23 @@ class JournalExistingEntriesTest extends TestCase
         self::assertInstanceOf($class, $service);
 
         return $service;
+    }
+
+    /**
+     * The subjects of the mails the test stored
+     *
+     * @return list<string>
+     */
+    private function subjects(): array
+    {
+        return $this->subjects ?? self::fail('The subjects are reset before each test.');
+    }
+
+    /**
+     * @return LegacyMails
+     */
+    private function mails(): LegacyMails
+    {
+        return $this->mails ?? self::fail('The mails are set before each test.');
     }
 }

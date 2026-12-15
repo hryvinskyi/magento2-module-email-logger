@@ -25,22 +25,22 @@ use Magento\Framework\App\ResourceConnection;
  */
 class StoredValueLimit
 {
-    private const int MEGABYTE = 1048576;
+    private const MEGABYTE = 1048576;
 
     /**
      * Room left in a packet for the rest of the statement that stores the value
      */
-    private const int STATEMENT_MARGIN = self::MEGABYTE;
+    private const STATEMENT_MARGIN = self::MEGABYTE;
 
     /**
      * The bytes each byte of a value can take in the statement once it is escaped
      */
-    private const int ESCAPED_BYTES_PER_BYTE = 2;
+    private const ESCAPED_BYTES_PER_BYTE = 2;
 
     /**
      * The packet size assumed when the server's cannot be read
      */
-    private const int ASSUMED_PACKET = 16 * self::MEGABYTE;
+    private const ASSUMED_PACKET = 16 * self::MEGABYTE;
 
     /**
      * The largest value the server's packet size allows, once read

@@ -32,10 +32,10 @@ use Magento\Store\Api\StoreRepositoryInterface;
  */
 class EmailPanel implements ArgumentInterface
 {
-    private const string CONTENT_RESOURCE = 'Hryvinskyi_EmailLogger::content';
-    private const string SETTINGS_ROUTE = 'adminhtml/system_config/edit';
-    private const string SETTINGS_SECTION = 'email_logger';
-    private const string DOWNLOAD_ROUTE = 'hryvinskyi_email_log/attachment/download';
+    private const CONTENT_RESOURCE = 'Hryvinskyi_EmailLogger::content';
+    private const SETTINGS_ROUTE = 'adminhtml/system_config/edit';
+    private const SETTINGS_SECTION = 'email_logger';
+    private const DOWNLOAD_ROUTE = 'hryvinskyi_email_log/attachment/download';
 
     /**
      * The logged mail of the activity, once looked up

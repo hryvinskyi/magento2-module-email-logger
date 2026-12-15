@@ -19,7 +19,7 @@ use Hryvinskyi\EmailTransport\Api\Data\MailAddressInterface;
  */
 class AddressDisplay
 {
-    private const string SEPARATOR = ', ';
+    private const SEPARATOR = ', ';
 
     /**
      * The line of the addresses; empty when there are none

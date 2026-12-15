@@ -40,6 +40,9 @@ class ActionsTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider rows
+     */
     #[DataProvider('rows')]
     public function testTheRowLinksToItsActivityOnlyWhenThatPageCanBeOpened(
         mixed $activityId,

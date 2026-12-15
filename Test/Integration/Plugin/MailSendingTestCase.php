@@ -19,6 +19,12 @@ use Hryvinskyi\EmailLogger\Model\Recording\MailRecorder;
 use Hryvinskyi\EmailLogger\Model\Recording\RecordedSending;
 use Hryvinskyi\EmailLogger\Model\Storage\EntryTable;
 use Hryvinskyi\EmailLogger\Plugin\Mail\RecordSentMail;
+use Hryvinskyi\EmailTransport\Api\Data\AttachmentDisposition;
+use Hryvinskyi\EmailTransport\Api\Data\BodyType;
+use Hryvinskyi\EmailTransport\Api\Data\MailAttachmentInterface;
+use Hryvinskyi\EmailTransport\Api\Data\MailAttachmentInterfaceFactory;
+use Hryvinskyi\EmailTransport\Api\Data\MailBodyInterfaceFactory;
+use Hryvinskyi\EmailTransport\Api\MessageRewriterInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\Exception\MailException;
@@ -26,10 +32,10 @@ use Magento\Framework\Interception\PluginList\PluginList;
 use Magento\Framework\Interception\PluginListInterface;
 use Magento\Framework\Mail\Address;
 use Magento\Framework\Mail\AddressFactory;
-use Magento\Framework\Mail\EmailMessage;
 use Magento\Framework\Mail\EmailMessageInterface;
 use Magento\Framework\Mail\EmailMessageInterfaceFactory;
 use Magento\Framework\Mail\MimeMessageInterfaceFactory;
+use Magento\Framework\Mail\MimePartInterface;
 use Magento\Framework\Mail\MimePartInterfaceFactory;
 use Magento\Framework\Mail\TransportInterface;
 use Magento\Store\Model\StoreManagerInterface;
@@ -38,10 +44,6 @@ use Magento\TestFramework\Mail\TransportInterfaceMock;
 use Magento\TestFramework\ObjectManager;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
-use Symfony\Component\Mime\Part\DataPart;
-use Symfony\Component\Mime\Part\Multipart\MixedPart;
-use Symfony\Component\Mime\Part\Multipart\RelatedPart;
-use Symfony\Component\Mime\Part\TextPart;
 
 /**
  * Sends mail through the store's mail transport and reads what was logged of it
@@ -63,31 +65,34 @@ abstract class MailSendingTestCase extends TestCase
     private const RECORDING_CHAIN = [RecordSentMail::class, RecordedSending::class, MailRecorder::class];
 
     /**
-     * @var ObjectManager
+     * Each property is set before every test and read through its accessor: the integration framework of some
+     * Magento versions sets every property of a test class to null once the class has run.
+     *
+     * @var ObjectManager|null
      */
-    private ObjectManager $objects;
+    private ?ObjectManager $objects = null;
 
     /**
-     * @var AdapterInterface
+     * @var AdapterInterface|null
      */
-    private AdapterInterface $connection;
+    private ?AdapterInterface $connection = null;
 
     /**
-     * @var int
+     * @var int|null
      */
-    private int $lastActivityId;
+    private ?int $lastActivityId = null;
 
     /**
-     * @var int
+     * @var int|null
      */
-    private int $lastEntryId;
+    private ?int $lastEntryId = null;
 
     /**
      * The mails the transport was handed, in order
      *
-     * @var list<EmailMessageInterface>
+     * @var list<EmailMessageInterface>|null
      */
-    protected array $delivered = [];
+    private ?array $delivered = null;
 
     protected function setUp(): void
     {
@@ -98,6 +103,7 @@ abstract class MailSendingTestCase extends TestCase
         $this->forgetRecordingChain();
         $this->lastActivityId = $this->lastId(ActivityResource::TABLE, ActivityResource::ID_FIELD);
         $this->lastEntryId = $this->lastId(EntryTable::TABLE, EntryTable::ID);
+        $this->delivered = [];
     }
 
     protected function tearDown(): void
@@ -107,17 +113,73 @@ abstract class MailSendingTestCase extends TestCase
     }
 
     /**
+     * The mails the transport was handed in this test, in order
+     *
+     * @return list<EmailMessageInterface>
+     */
+    protected function delivered(): array
+    {
+        return $this->delivered ?? self::fail('The delivered mails are reset before each test.');
+    }
+
+    /**
+     * @return ObjectManager
+     */
+    private function objects(): ObjectManager
+    {
+        return $this->objects ?? self::fail('The object manager is set before each test.');
+    }
+
+    /**
+     * @return AdapterInterface
+     */
+    private function connection(): AdapterInterface
+    {
+        return $this->connection ?? self::fail('The connection is set before each test.');
+    }
+
+    /**
+     * The last activity id before the test began
+     *
+     * @return int
+     */
+    private function lastActivityId(): int
+    {
+        return $this->lastActivityId ?? self::fail('The last activity id is read before each test.');
+    }
+
+    /**
+     * The last entry id before the test began
+     *
+     * @return int
+     */
+    private function lastEntryId(): int
+    {
+        return $this->lastEntryId ?? self::fail('The last entry id is read before each test.');
+    }
+
+    /**
      * An HTML mail with every kind of address, its body quoted-printable as Magento builds it by default
      *
      * @return EmailMessageInterface
      */
     protected function mail(): EmailMessageInterface
     {
-        $part = $this->service(MimePartInterfaceFactory::class)->create(['content' => self::HTML]);
-        $body = $this->service(MimeMessageInterfaceFactory::class)->create(['parts' => [$part]]);
+        return $this->mailOfParts([
+            $this->service(MimePartInterfaceFactory::class)->create(['content' => self::HTML]),
+        ]);
+    }
 
+    /**
+     * The mail of mail(), its body made of the given parts of Magento's own
+     *
+     * @param list<MimePartInterface> $parts
+     * @return EmailMessageInterface
+     */
+    protected function mailOfParts(array $parts): EmailMessageInterface
+    {
         return $this->service(EmailMessageInterfaceFactory::class)->create([
-            'body' => $body,
+            'body' => $this->service(MimeMessageInterfaceFactory::class)->create(['parts' => $parts]),
             'to' => [$this->address('jane@example.com', 'Jane Doe'), $this->address('second@example.com')],
             'from' => [$this->address('store@example.com', 'Store')],
             'cc' => [$this->address('copy@example.com')],
@@ -128,25 +190,55 @@ abstract class MailSendingTestCase extends TestCase
     }
 
     /**
-     * The HTML mail of mail(), carrying files: the inline ones beside the HTML in a related part, the attached ones
-     * after it in a mixed part
+     * The HTML mail of mail(), carrying the given files
      *
-     * The framework's own message factories keep only the first part they are given and cannot name a part's
-     * Content-ID, so the files are set on the mail as a Symfony part tree, as a sender that attaches files builds it.
+     * Magento's own message factories cannot build a mail with files that every mail model keeps, so the HTML and
+     * the files are written as the body through the store's rewrite port, which builds it in the model the mail holds:
+     * the content alone without a file, the files shown inside it beside it in a related part, the attached ones
+     * after it in a mixed part.
      *
-     * @param list<DataPart> $inline
-     * @param list<DataPart> $attached
+     * @param list<MailAttachmentInterface> $files
      * @return EmailMessageInterface
      */
-    protected function mailCarrying(array $inline, array $attached): EmailMessageInterface
+    protected function mailCarrying(array $files): EmailMessageInterface
     {
         $mail = $this->mail();
-        self::assertInstanceOf(EmailMessage::class, $mail);
-        $html = new TextPart(self::HTML, 'utf-8', 'html');
-        $body = $inline === [] ? $html : new RelatedPart($html, ...$inline);
-        $mail->getSymfonyMessage()->setBody(new MixedPart($body, ...$attached));
+        $this->service(MessageRewriterInterface::class)->replaceBody(
+            $mail,
+            $this->service(MailBodyInterfaceFactory::class)->create([
+                'content' => self::HTML,
+                'type' => BodyType::Html,
+            ]),
+            $files
+        );
 
         return $mail;
+    }
+
+    /**
+     * A file to carry, with its bytes
+     *
+     * @param string $fileName
+     * @param string $contentType
+     * @param string $bytes
+     * @param AttachmentDisposition $disposition
+     * @param string|null $contentId
+     * @return MailAttachmentInterface
+     */
+    protected function file(
+        string $fileName,
+        string $contentType,
+        string $bytes,
+        AttachmentDisposition $disposition = AttachmentDisposition::Attachment,
+        ?string $contentId = null
+    ): MailAttachmentInterface {
+        return $this->service(MailAttachmentInterfaceFactory::class)->create([
+            'fileName' => $fileName,
+            'contentType' => $contentType,
+            'disposition' => $disposition,
+            'content' => $bytes,
+            'contentId' => $contentId,
+        ]);
     }
 
     /**
@@ -190,10 +282,10 @@ abstract class MailSendingTestCase extends TestCase
         ?\Throwable $failure = null,
         ?\Closure $onSend = null
     ): TransportInterface {
-        $transport = $this->objects->create(TransportInterfaceMock::class, [
+        $transport = $this->objects()->create(TransportInterfaceMock::class, [
             'message' => $mail,
             'onMessageSentCallback' => function (EmailMessageInterface $sent) use ($failure, $onSend): void {
-                $this->delivered[] = $sent;
+                $this->delivered = [...$this->delivered(), $sent];
                 if ($onSend !== null) {
                     $onSend($sent);
                 }
@@ -268,9 +360,9 @@ abstract class MailSendingTestCase extends TestCase
      */
     private function newEmailActivityIds(): array
     {
-        $select = $this->connection->select()
+        $select = $this->connection()->select()
             ->from($this->table(ActivityResource::TABLE), [ActivityResource::ID_FIELD])
-            ->where(ActivityResource::ID_FIELD . ' > ?', $this->lastActivityId)
+            ->where(ActivityResource::ID_FIELD . ' > ?', $this->lastActivityId())
             ->where('channel = ?', EmailChannel::CODE)
             ->order(ActivityResource::ID_FIELD);
 
@@ -282,9 +374,9 @@ abstract class MailSendingTestCase extends TestCase
      */
     private function newEntryIds(): array
     {
-        $select = $this->connection->select()
+        $select = $this->connection()->select()
             ->from($this->table(EntryTable::TABLE), [EntryTable::ID])
-            ->where(EntryTable::ID . ' > ?', $this->lastEntryId);
+            ->where(EntryTable::ID . ' > ?', $this->lastEntryId());
 
         return $this->ids($select);
     }
@@ -297,7 +389,7 @@ abstract class MailSendingTestCase extends TestCase
     {
         return array_values(array_map(
             static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0,
-            $this->connection->fetchCol($select)
+            $this->connection()->fetchCol($select)
         ));
     }
 
@@ -308,8 +400,8 @@ abstract class MailSendingTestCase extends TestCase
      */
     private function lastId(string $table, string $idField): int
     {
-        $id = $this->connection->fetchOne(
-            $this->connection->select()->from($this->table($table), ['MAX(' . $idField . ')'])
+        $id = $this->connection()->fetchOne(
+            $this->connection()->select()->from($this->table($table), ['MAX(' . $idField . ')'])
         );
 
         return is_numeric($id) ? (int) $id : 0;
@@ -341,12 +433,12 @@ abstract class MailSendingTestCase extends TestCase
      */
     protected function useRecordingChain(array $recorderArguments, array $sendingArguments): void
     {
-        $recorder = $this->objects->create(MailRecorder::class, $recorderArguments);
-        $sending = $this->objects->create(RecordedSending::class, ['recorder' => $recorder] + $sendingArguments);
-        $plugin = $this->objects->create(RecordSentMail::class, ['sending' => $sending]);
-        $this->objects->addSharedInstance($recorder, MailRecorder::class);
-        $this->objects->addSharedInstance($sending, RecordedSending::class);
-        $this->objects->addSharedInstance($plugin, RecordSentMail::class);
+        $recorder = $this->objects()->create(MailRecorder::class, $recorderArguments);
+        $sending = $this->objects()->create(RecordedSending::class, ['recorder' => $recorder] + $sendingArguments);
+        $plugin = $this->objects()->create(RecordSentMail::class, ['sending' => $sending]);
+        $this->objects()->addSharedInstance($recorder, MailRecorder::class);
+        $this->objects()->addSharedInstance($sending, RecordedSending::class);
+        $this->objects()->addSharedInstance($plugin, RecordSentMail::class);
         $this->forgetPluginInstances();
     }
 
@@ -360,7 +452,7 @@ abstract class MailSendingTestCase extends TestCase
     private function forgetRecordingChain(): void
     {
         foreach (self::RECORDING_CHAIN as $class) {
-            $this->objects->removeSharedInstance($class);
+            $this->objects()->removeSharedInstance($class);
         }
         $this->forgetPluginInstances();
     }
@@ -370,7 +462,7 @@ abstract class MailSendingTestCase extends TestCase
      */
     private function forgetPluginInstances(): void
     {
-        $plugins = $this->objects->get(PluginListInterface::class);
+        $plugins = $this->objects()->get(PluginListInterface::class);
         if ($plugins instanceof PluginList) {
             (new \ReflectionProperty(PluginList::class, '_pluginInstances'))->setValue($plugins, []);
         }
@@ -411,7 +503,7 @@ abstract class MailSendingTestCase extends TestCase
      */
     protected function service(string $class): object
     {
-        $service = $this->objects->get($class);
+        $service = $this->objects()->get($class);
         self::assertInstanceOf($class, $service);
 
         return $service;

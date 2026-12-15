@@ -28,18 +28,21 @@ class DownloadNotFoundTest extends AdminPageTestCase
     protected $resource = 'Hryvinskyi_EmailLogger::content';
 
     /**
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
      * The id of the file whose bytes were saved
      *
-     * @var int
+     * @var int|null
      */
-    private int $savedId = 0;
+    private ?int $savedId = null;
 
     /**
      * The id of the file that is only listed
      *
-     * @var int
+     * @var int|null
      */
-    private int $listedId = 0;
+    private ?int $listedId = null;
 
     protected function setUp(): void
     {
@@ -53,12 +56,12 @@ class DownloadNotFoundTest extends AdminPageTestCase
         [$saved, $listed] = self::attachmentsOf($entryId);
         $this->savedId = $saved->getId();
         $this->listedId = $listed->getId();
-        $this->uri = sprintf(self::DOWNLOAD, $this->savedId);
+        $this->uri = sprintf(self::DOWNLOAD, $this->savedId());
     }
 
     public function testAFileWhoseBytesWereNotSavedIsNotFound(): void
     {
-        $this->download(sprintf(self::DOWNLOAD, $this->listedId));
+        $this->download(sprintf(self::DOWNLOAD, $this->listedId()));
 
         self::assertSame(404, $this->httpResponse()->getHttpResponseCode());
         self::assertNull($this->header('Content-Disposition'));
@@ -66,9 +69,29 @@ class DownloadNotFoundTest extends AdminPageTestCase
 
     public function testAFileThatIsNotLoggedIsNotFound(): void
     {
-        $this->download(sprintf(self::DOWNLOAD, $this->savedId + $this->listedId + 1000));
+        $this->download(sprintf(self::DOWNLOAD, $this->savedId() + $this->listedId() + 1000));
 
         self::assertSame(404, $this->httpResponse()->getHttpResponseCode());
         self::assertNull($this->header('Content-Disposition'));
+    }
+
+    /**
+     * The id of the file whose bytes were saved
+     *
+     * @return int
+     */
+    private function savedId(): int
+    {
+        return $this->savedId ?? self::fail('The file is saved before each test.');
+    }
+
+    /**
+     * The id of the file that is only listed
+     *
+     * @return int
+     */
+    private function listedId(): int
+    {
+        return $this->listedId ?? self::fail('The file is listed before each test.');
     }
 }

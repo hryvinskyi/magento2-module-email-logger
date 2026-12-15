@@ -19,7 +19,7 @@ class ActivityPage
     /**
      * Admin paths start with the route id, not the URL front name: the secret key in a URL is made from the route id
      */
-    private const string ROUTE = 'hryvinskyi_activitylog/activity/view';
+    private const ROUTE = 'hryvinskyi_activitylog/activity/view';
 
     /**
      * @param UrlInterface $urlBuilder

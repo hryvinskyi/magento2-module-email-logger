@@ -58,6 +58,9 @@ class DownloadDispositionTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider names
+     */
     #[DataProvider('names')]
     public function testTheFileIsOfferedAsADownloadUnderASafeName(string $fileName, string $header): void
     {

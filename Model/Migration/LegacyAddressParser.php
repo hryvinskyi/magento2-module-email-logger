@@ -23,8 +23,8 @@ use Hryvinskyi\EmailTransport\Api\Data\MailAddressInterfaceFactory;
  */
 class LegacyAddressParser
 {
-    private const string ADDRESS_PATTERN = '/([^<>]*)<([^<>]*)>/';
-    private const string LEADING_SEPARATOR = '/^\s*,\s*/';
+    private const ADDRESS_PATTERN = '/([^<>]*)<([^<>]*)>/';
+    private const LEADING_SEPARATOR = '/^\s*,\s*/';
 
     /**
      * @param EmailAddressInterfaceFactory $addressFactory

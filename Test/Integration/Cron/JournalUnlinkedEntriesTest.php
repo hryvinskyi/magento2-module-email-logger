@@ -33,40 +33,44 @@ use PHPUnit\Framework\TestCase;
 #[DbIsolation(false)]
 class JournalUnlinkedEntriesTest extends TestCase
 {
-    private const string JOB = 'hryvinskyi_email_logger_journal_unlinked_entries';
-    private const string ACTIVITY_TABLE = 'hryvinskyi_activity_log';
-    private const string ENCODED_HTML = "<p style=3D\"color: red\">Thank you=\r\n for your order</p>";
+    private const JOB = 'hryvinskyi_email_logger_journal_unlinked_entries';
+    private const ACTIVITY_TABLE = 'hryvinskyi_activity_log';
+    private const ENCODED_HTML = "<p style=3D\"color: red\">Thank you=\r\n for your order</p>";
 
     /**
-     * @var ResourceConnection
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
+     * @var ResourceConnection|null
      */
-    private ResourceConnection $resourceConnection;
+    private ?ResourceConnection $resourceConnection = null;
 
     /**
      * The subjects of the mails the test stored
      *
-     * @var list<string>
+     * @var list<string>|null
      */
-    private array $subjects = [];
+    private ?array $subjects = null;
 
     protected function setUp(): void
     {
         $this->resourceConnection = self::service(ResourceConnection::class);
+        $this->subjects = [];
     }
 
     protected function tearDown(): void
     {
-        if ($this->subjects === []) {
+        if ($this->subjects() === []) {
             return;
         }
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
         $connection->delete(
-            $this->resourceConnection->getTableName(EntryTable::TABLE),
-            [EntryTable::SUBJECT . ' IN (?)' => $this->subjects]
+            $this->resourceConnection()->getTableName(EntryTable::TABLE),
+            [EntryTable::SUBJECT . ' IN (?)' => $this->subjects()]
         );
         $connection->delete(
-            $this->resourceConnection->getTableName(self::ACTIVITY_TABLE),
-            ['action IN (?)' => $this->subjects]
+            $this->resourceConnection()->getTableName(self::ACTIVITY_TABLE),
+            ['action IN (?)' => $this->subjects()]
         );
     }
 
@@ -141,10 +145,10 @@ class JournalUnlinkedEntriesTest extends TestCase
      */
     private function legacyEntry(string $subject, ?string $content = null): int
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
         self::assertInstanceOf(Mysql::class, $connection);
-        $table = $this->resourceConnection->getTableName(EntryTable::TABLE);
-        $this->subjects[] = $subject;
+        $table = $this->resourceConnection()->getTableName(EntryTable::TABLE);
+        $this->subjects = [...$this->subjects(), $subject];
         $connection->insert($table, [
             EntryTable::SENDER => 'Store <store@example.com>',
             EntryTable::RECIPIENTS => 'Jane Doe <jane@example.com>',
@@ -168,10 +172,10 @@ class JournalUnlinkedEntriesTest extends TestCase
      */
     private function rowOf(int $entryId): array
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
         $row = $connection->fetchRow(
             $connection->select()
-                ->from($this->resourceConnection->getTableName(EntryTable::TABLE))
+                ->from($this->resourceConnection()->getTableName(EntryTable::TABLE))
                 ->where(EntryTable::ID . ' = ?', $entryId)
         );
         self::assertIsArray($row);
@@ -204,11 +208,11 @@ class JournalUnlinkedEntriesTest extends TestCase
      */
     private function activitiesNamed(string $subject): array
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
         $rows = [];
         foreach ($connection->fetchAll(
             $connection->select()
-                ->from($this->resourceConnection->getTableName(self::ACTIVITY_TABLE), ['action', 'correlation_id'])
+                ->from($this->resourceConnection()->getTableName(self::ACTIVITY_TABLE), ['action', 'correlation_id'])
                 ->where('action = ?', $subject)
         ) as $row) {
             self::assertIsArray($row);
@@ -226,11 +230,11 @@ class JournalUnlinkedEntriesTest extends TestCase
      */
     private function addressRowsOf(int $entryId): int
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
 
         return (int) $connection->fetchOne(
             $connection->select()
-                ->from($this->resourceConnection->getTableName(EntryTable::ADDRESS_TABLE), ['COUNT(*)'])
+                ->from($this->resourceConnection()->getTableName(EntryTable::ADDRESS_TABLE), ['COUNT(*)'])
                 ->where(EntryTable::ADDRESS_ENTRY_ID . ' = ?', $entryId)
         );
     }
@@ -246,5 +250,23 @@ class JournalUnlinkedEntriesTest extends TestCase
         self::assertInstanceOf($class, $service);
 
         return $service;
+    }
+
+    /**
+     * @return ResourceConnection
+     */
+    private function resourceConnection(): ResourceConnection
+    {
+        return $this->resourceConnection ?? self::fail('The resource connection is set before each test.');
+    }
+
+    /**
+     * The subjects of the mails the test stored
+     *
+     * @return list<string>
+     */
+    private function subjects(): array
+    {
+        return $this->subjects ?? self::fail('The subjects are reset before each test.');
     }
 }

@@ -23,8 +23,8 @@ use PHPUnit\Framework\TestCase;
  */
 class JournalBackfillTest extends TestCase
 {
-    private const int BATCH_SIZE = 2;
-    private const array WAITING = [3, 5, 8, 13, 21];
+    private const BATCH_SIZE = 2;
+    private const WAITING = [3, 5, 8, 13, 21];
 
     /**
      * @return array<string, array{int|null, list<int>}>
@@ -38,6 +38,7 @@ class JournalBackfillTest extends TestCase
     }
 
     /**
+     * @dataProvider bounds
      * @param int|null $bound
      * @param list<int> $completed
      */

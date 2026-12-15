@@ -17,8 +17,8 @@ use Hryvinskyi\EmailLogger\Api\FileSizeFormatterInterface;
  */
 class FileSize implements FileSizeFormatterInterface
 {
-    private const int KILOBYTE = 1024;
-    private const int MEGABYTE = 1048576;
+    private const KILOBYTE = 1024;
+    private const MEGABYTE = 1048576;
 
     /**
      * @inheritDoc

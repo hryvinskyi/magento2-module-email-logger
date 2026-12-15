@@ -21,7 +21,7 @@ use Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult;
  */
 class Collection extends SearchResult
 {
-    private const array COLUMNS = [
+    private const COLUMNS = [
         EntryTable::ID,
         EntryTable::ACTIVITY_ID,
         EntryTable::SENDER,

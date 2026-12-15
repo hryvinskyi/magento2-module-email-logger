@@ -14,5 +14,5 @@ namespace Hryvinskyi\EmailLogger\Model\Journal;
  */
 class EmailChannel
 {
-    public const string CODE = 'email';
+    public const CODE = 'email';
 }

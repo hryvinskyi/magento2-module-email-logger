@@ -33,6 +33,9 @@ class ConfigTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider storedDays
+     */
     #[DataProvider('storedDays')]
     public function testRetentionDaysOfAStoreView(?string $sent, ?string $failed, int $sentDays, int $failedDays): void
     {
@@ -61,6 +64,9 @@ class ConfigTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider storedMaxSizes
+     */
     #[DataProvider('storedMaxSizes')]
     public function testTheLargestAttachmentToSaveOfAStoreView(?string $stored, int $bytes): void
     {

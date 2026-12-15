@@ -57,6 +57,7 @@ class LegacyAddressParserTest extends TestCase
     }
 
     /**
+     * @dataProvider lines
      * @param string $line
      * @param list<array{string, string|null}> $expected Address and name of each address, in order
      */

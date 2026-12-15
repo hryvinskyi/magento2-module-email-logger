@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+use Magento\Framework\TestFramework\Unit\Autoloader\GeneratorInterface;
+
 /**
  * Standalone bootstrap for this module's unit tests
  *
@@ -51,13 +53,20 @@ if (is_dir($generated)) {
 }
 
 // A factory or proxy that generated/code does not hold (an installation that was never compiled, or a module run
-// standalone) is generated on demand into a temporary directory, as Magento's own unit test framework does.
+// standalone) is generated on demand into a temporary directory, as Magento's own unit test framework does. A unit
+// framework too old to hold a proxy generator generates the factories alone.
 if (class_exists(\Magento\Framework\TestFramework\Unit\Autoloader\GeneratedClassesAutoloader::class)) {
-    $generatedCodeAutoloader = new \Magento\Framework\TestFramework\Unit\Autoloader\GeneratedClassesAutoloader(
+    $generators = array_filter(
         [
             new \Magento\Framework\TestFramework\Unit\Autoloader\FactoryGenerator(),
-            new \Magento\Framework\TestFramework\Unit\Autoloader\ProxyGenerator(),
+            class_exists(\Magento\Framework\TestFramework\Unit\Autoloader\ProxyGenerator::class)
+                ? new \Magento\Framework\TestFramework\Unit\Autoloader\ProxyGenerator()
+                : null,
         ],
+        static fn (?object $generator): bool => $generator instanceof GeneratorInterface,
+    );
+    $generatedCodeAutoloader = new \Magento\Framework\TestFramework\Unit\Autoloader\GeneratedClassesAutoloader(
+        $generators,
         new \Magento\Framework\Code\Generator\Io(
             new \Magento\Framework\Filesystem\Driver\File(),
             sys_get_temp_dir() . '/hryvinskyi-email-logger-unit-generated'

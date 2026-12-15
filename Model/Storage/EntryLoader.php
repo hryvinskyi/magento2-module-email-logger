@@ -26,7 +26,7 @@ class EntryLoader
     /**
      * Alias of the mail table in the select
      */
-    public const string ALIAS = 'entry';
+    public const ALIAS = 'entry';
 
     /**
      * @param ResourceConnection $resourceConnection

@@ -31,12 +31,12 @@ use Hryvinskyi\EmailTransport\Api\Data\MailBodyInterfaceFactory;
  */
 class LegacyContent
 {
-    private const string HTML_TAG = '/<(?:html|body|p|div|table|br)\b/i';
+    private const HTML_TAG = '/<(?:html|body|p|div|table|br)\b/i';
 
     /**
      * The media types of a text part, in the order they are preferred, with the kind of text each one is
      */
-    private const array TEXT_TYPES = [
+    private const TEXT_TYPES = [
         'text/html' => BodyType::Html,
         'text/plain' => BodyType::Plain,
     ];

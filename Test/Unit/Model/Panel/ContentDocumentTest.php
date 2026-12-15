@@ -45,6 +45,9 @@ class ContentDocumentTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider contents
+     */
     #[DataProvider('contents')]
     public function testTheContentIsShownAsItsTypeAsks(string $content, BodyType $type, string $document): void
     {

@@ -30,9 +30,9 @@ use PHPUnit\Framework\TestCase;
  */
 class LegacyContentTest extends TestCase
 {
-    private const string HTML = '<p style="color: red">Thank you for your order</p>';
-    private const string HTML_QUOTED_PRINTABLE = "<p style=3D\"color: red\">Thank you=\r\n for your order</p>";
-    private const string PDF = "--Boundary-PDF\r\n"
+    private const HTML = '<p style="color: red">Thank you for your order</p>';
+    private const HTML_QUOTED_PRINTABLE = "<p style=3D\"color: red\">Thank you=\r\n for your order</p>";
+    private const PDF = "--Boundary-PDF\r\n"
         . "Content-Type: application/pdf; name=invoice.pdf\r\n"
         . "Content-Transfer-Encoding: base64\r\n"
         . "Content-Disposition: attachment; name=invoice.pdf;\r\n filename=invoice.pdf\r\n"
@@ -153,6 +153,7 @@ class LegacyContentTest extends TestCase
     }
 
     /**
+     * @dataProvider contents
      * @param string $stored
      * @param string $text
      * @param BodyType $type
@@ -166,6 +167,7 @@ class LegacyContentTest extends TestCase
     }
 
     /**
+     * @dataProvider multipartBodies
      * @param string $stored
      * @param array{string, BodyType}|null $expected The text kept and its type, or null when nothing is kept
      */

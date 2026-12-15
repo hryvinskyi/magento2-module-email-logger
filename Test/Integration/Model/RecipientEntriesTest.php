@@ -27,14 +27,17 @@ class RecipientEntriesTest extends TestCase
     private const ADDRESS = 'subject@example.com';
 
     /**
-     * @var EmailEntries
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
+     * @var EmailEntries|null
      */
-    private EmailEntries $entries;
+    private ?EmailEntries $entries = null;
 
     /**
-     * @var RecipientEntriesInterface
+     * @var RecipientEntriesInterface|null
      */
-    private RecipientEntriesInterface $recipientEntries;
+    private ?RecipientEntriesInterface $recipientEntries = null;
 
     protected function setUp(): void
     {
@@ -55,22 +58,22 @@ class RecipientEntriesTest extends TestCase
         sort($owned);
 
         $asked = '  SUBJECT@example.COM ';
-        self::assertSame($owned, $this->sorted($this->recipientEntries->ids($asked)));
-        self::assertSame($owned, $this->sorted($this->idsOf($this->recipientEntries->find($asked))));
-        self::assertSame(4, $this->recipientEntries->count($asked));
+        self::assertSame($owned, $this->sorted($this->recipientEntries()->ids($asked)));
+        self::assertSame($owned, $this->sorted($this->idsOf($this->recipientEntries()->find($asked))));
+        self::assertSame(4, $this->recipientEntries()->count($asked));
     }
 
     public function testAnEntryWithTheAddressUnderSeveralRolesIsReturnedOnce(): void
     {
-        $entryId = $this->entries->unjournaled($this->entries->mail(addresses: [
-            $this->entries->address(AddressRole::To, self::ADDRESS),
-            $this->entries->address(AddressRole::Cc, self::ADDRESS),
-            $this->entries->address(AddressRole::Bcc, self::ADDRESS),
+        $entryId = $this->entries()->unjournaled($this->entries()->mail(addresses: [
+            $this->entries()->address(AddressRole::To, self::ADDRESS),
+            $this->entries()->address(AddressRole::Cc, self::ADDRESS),
+            $this->entries()->address(AddressRole::Bcc, self::ADDRESS),
         ]));
 
-        self::assertSame([$entryId], $this->recipientEntries->ids(self::ADDRESS));
-        self::assertSame([$entryId], $this->idsOf($this->recipientEntries->find(self::ADDRESS)));
-        self::assertSame(1, $this->recipientEntries->count(self::ADDRESS));
+        self::assertSame([$entryId], $this->recipientEntries()->ids(self::ADDRESS));
+        self::assertSame([$entryId], $this->idsOf($this->recipientEntries()->find(self::ADDRESS)));
+        self::assertSame(1, $this->recipientEntries()->count(self::ADDRESS));
     }
 
     public function testExcludedStoreViewsLeaveOutTheirEntriesWhileStoreZeroAndAnUnknownStoreViewStayIn(): void
@@ -82,9 +85,9 @@ class RecipientEntriesTest extends TestCase
         ];
         sort($kept);
 
-        self::assertSame($kept, $this->sorted($this->recipientEntries->ids(self::ADDRESS, [1])));
-        self::assertSame($kept, $this->sorted($this->idsOf($this->recipientEntries->find(self::ADDRESS, [1]))));
-        self::assertSame(2, $this->recipientEntries->count(self::ADDRESS, [1]));
+        self::assertSame($kept, $this->sorted($this->recipientEntries()->ids(self::ADDRESS, [1])));
+        self::assertSame($kept, $this->sorted($this->idsOf($this->recipientEntries()->find(self::ADDRESS, [1]))));
+        self::assertSame(2, $this->recipientEntries()->count(self::ADDRESS, [1]));
     }
 
     public function testEntriesAreFoundNewestFirst(): void
@@ -92,7 +95,7 @@ class RecipientEntriesTest extends TestCase
         $newer = $this->entryTo(AddressRole::To, self::ADDRESS, 1, '2026-02-01 08:00:00');
         $older = $this->entryTo(AddressRole::To, self::ADDRESS, 1, '2026-01-01 08:00:00');
 
-        self::assertSame([$newer, $older], $this->idsOf($this->recipientEntries->find(self::ADDRESS)));
+        self::assertSame([$newer, $older], $this->idsOf($this->recipientEntries()->find(self::ADDRESS)));
     }
 
     /**
@@ -110,8 +113,8 @@ class RecipientEntriesTest extends TestCase
         int $storeId = 1,
         string $sentAt = '2026-01-01 10:00:00'
     ): int {
-        return $this->entries->unjournaled($this->entries->mail(
-            addresses: [$this->entries->address($role, $email)],
+        return $this->entries()->unjournaled($this->entries()->mail(
+            addresses: [$this->entries()->address($role, $email)],
             storeId: $storeId,
             sentAt: $sentAt
         ));
@@ -165,5 +168,21 @@ class RecipientEntriesTest extends TestCase
         self::assertInstanceOf($type, $service);
 
         return $service;
+    }
+
+    /**
+     * @return EmailEntries
+     */
+    private function entries(): EmailEntries
+    {
+        return $this->entries ?? self::fail('The entries are set before each test.');
+    }
+
+    /**
+     * @return RecipientEntriesInterface
+     */
+    private function recipientEntries(): RecipientEntriesInterface
+    {
+        return $this->recipientEntries ?? self::fail('The recipient entries are set before each test.');
     }
 }

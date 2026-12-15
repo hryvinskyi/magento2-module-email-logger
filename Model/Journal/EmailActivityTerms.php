@@ -23,12 +23,12 @@ class EmailActivityTerms
     /**
      * Longest action the journal stores
      */
-    private const int ACTION_MAX_LENGTH = 255;
+    private const ACTION_MAX_LENGTH = 255;
 
     /**
      * Longest message shown with an activity
      */
-    private const int MESSAGE_MAX_LENGTH = 500;
+    private const MESSAGE_MAX_LENGTH = 500;
 
     /**
      * The action of the mail's activity: its subject, never empty

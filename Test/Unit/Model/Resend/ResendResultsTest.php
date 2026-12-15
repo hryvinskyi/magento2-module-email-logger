@@ -51,6 +51,7 @@ class ResendResultsTest extends TestCase
     }
 
     /**
+     * @dataProvider notes
      * @param list<DeliveryNoteInterface> $notes
      * @param array{ResendOutcome, string|null, list<string>} $expected
      */

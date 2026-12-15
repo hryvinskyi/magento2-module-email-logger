@@ -28,7 +28,7 @@ use Psr\Log\LoggerInterface;
 class MassDelete extends Action implements HttpPostActionInterface
 {
     public const ADMIN_RESOURCE = 'Hryvinskyi_EmailLogger::delete';
-    private const string ACTIVITY_DELETE_RESOURCE = 'Hryvinskyi_ActivityLog::delete';
+    private const ACTIVITY_DELETE_RESOURCE = 'Hryvinskyi_ActivityLog::delete';
 
     /**
      * @param Context $context
@@ -59,7 +59,7 @@ class MassDelete extends Action implements HttpPostActionInterface
             $this->messageManager->addErrorMessage(__(
                 'No email log was deleted: deleting email logs also deletes their activities, '
                 . 'which your role may not delete.'
-            ));
+            )->render());
 
             return $redirect;
         }
@@ -70,13 +70,13 @@ class MassDelete extends Action implements HttpPostActionInterface
                 'intval',
                 array_filter($ids, 'is_numeric')
             )));
-            $this->messageManager->addSuccessMessage(__('%1 email log(s) have been deleted.', $removed));
+            $this->messageManager->addSuccessMessage(__('%1 email log(s) have been deleted.', $removed)->render());
         } catch (LocalizedException $exception) {
             $this->messageManager->addErrorMessage($exception->getMessage());
         } catch (\Exception $exception) {
             $this->logger->error($exception);
             $this->messageManager->addErrorMessage(
-                __('The email logs could not be deleted. The error is in the system log.')
+                __('The email logs could not be deleted. The error is in the system log.')->render()
             );
         }
 

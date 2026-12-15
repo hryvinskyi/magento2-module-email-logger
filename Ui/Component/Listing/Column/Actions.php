@@ -23,7 +23,7 @@ use Magento\Ui\Component\Listing\Columns\Column;
  */
 class Actions extends Column
 {
-    private const string ACTIVITY_VIEW_RESOURCE = 'Hryvinskyi_ActivityLog::view';
+    private const ACTIVITY_VIEW_RESOURCE = 'Hryvinskyi_ActivityLog::view';
 
     /**
      * @param ContextInterface $context

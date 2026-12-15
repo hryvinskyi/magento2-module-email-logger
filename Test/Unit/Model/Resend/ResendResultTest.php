@@ -36,6 +36,7 @@ class ResendResultTest extends TestCase
     }
 
     /**
+     * @dataProvider contradictions
      * @param ResendOutcome $outcome
      * @param string|null $reason
      * @param list<string> $deliveredTo

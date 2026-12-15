@@ -31,6 +31,9 @@ class NewEntryTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider halves
+     */
     #[DataProvider('halves')]
     public function testContentAndItsTypeComeTogether(?string $content, ?BodyType $contentType): void
     {

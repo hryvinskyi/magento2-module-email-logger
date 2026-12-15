@@ -15,6 +15,7 @@ use Hryvinskyi\EmailLogger\Api\EmailLogEntryRepositoryInterface;
 use Hryvinskyi\EmailLogger\Api\EmailResenderInterface;
 use Hryvinskyi\EmailLogger\Model\Journal\ActivityPage;
 use Hryvinskyi\EmailTransport\Api\FailureReasonInterface;
+use Hryvinskyi\EmailTransport\Exception\UnsupportedMessageException;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
@@ -35,14 +36,15 @@ use Psr\Log\LoggerInterface;
  *
  * The admin is told what became of the mail: resent, held back with the reason, or sent to other addresses with the
  * reason, and whether the log recorded it. A refusal the transport gave is shown with its reasons, and a refusal of
- * the resend itself with its sentence; any other failure is logged with its trace and shown as a neutral sentence,
- * since its text is written for developers and may name the code or the database.
+ * the resend itself with its sentence, a mail the store cannot rewrite included; any other failure is logged with its
+ * trace and shown as a neutral sentence, since its text is written for developers and may name the code or the
+ * database.
  */
 class Resend extends Action implements HttpPostActionInterface
 {
     public const ADMIN_RESOURCE = 'Hryvinskyi_EmailLogger::resend';
-    public const string RESENT_MESSAGE = 'hryvinskyiEmailLoggerResent';
-    private const string CONTENT_RESOURCE = 'Hryvinskyi_EmailLogger::content';
+    public const RESENT_MESSAGE = 'hryvinskyiEmailLoggerResent';
+    private const CONTENT_RESOURCE = 'Hryvinskyi_EmailLogger::content';
 
     /**
      * @param Context $context
@@ -79,7 +81,7 @@ class Resend extends Action implements HttpPostActionInterface
             $this->messageManager->addErrorMessage(__(
                 'The email was not resent: sending it to another address needs the permission to view message '
                 . 'content.'
-            ));
+            )->render());
 
             return $this->backTo($entryId);
         }
@@ -88,13 +90,15 @@ class Resend extends Action implements HttpPostActionInterface
             $this->tell($this->resender->resend($entryId, $recipient));
         } catch (MailException $failure) {
             $this->messageManager->addErrorMessage(
-                __('The email could not be resent: %1', $this->failureReason->describe($failure))
+                __('The email could not be resent: %1', $this->failureReason->describe($failure))->render()
             );
-        } catch (NoSuchEntityException | StateException | InputException $refusal) {
+        } catch (NoSuchEntityException | StateException | InputException | UnsupportedMessageException $refusal) {
             $this->messageManager->addErrorMessage($refusal->getMessage());
         } catch (\Exception $failure) {
             $this->logger->error('The email could not be resent.', ['exception' => $failure]);
-            $this->messageManager->addErrorMessage(__('The email could not be resent. The error is in the log.'));
+            $this->messageManager->addErrorMessage(
+                __('The email could not be resent. The error is in the log.')->render()
+            );
         }
 
         return $this->backTo($entryId);

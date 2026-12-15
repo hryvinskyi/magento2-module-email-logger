@@ -12,6 +12,7 @@ namespace Hryvinskyi\EmailLogger\Test\Integration\Controller\Adminhtml\Log;
 use Hryvinskyi\EmailLogger\Api\Data\AddressRole;
 use Hryvinskyi\EmailLogger\Api\Data\EmailLogEntryInterface;
 use Hryvinskyi\EmailLogger\Api\EmailLogEntryRepositoryInterface;
+use Hryvinskyi\EmailLogger\Model\Resend\EmailResender;
 use Hryvinskyi\EmailLogger\Model\Resend\MessageRebuilder;
 use Hryvinskyi\EmailLogger\Model\Storage\EntryTable;
 use Hryvinskyi\EmailLogger\Test\Integration\Controller\Adminhtml\AdminPageTestCase;
@@ -24,6 +25,7 @@ use Hryvinskyi\EmailTransport\Api\Data\MailSnapshotInterface;
 use Hryvinskyi\EmailTransport\Api\DeliveryNoteFactoryInterface;
 use Hryvinskyi\EmailTransport\Api\DeliveryNotesInterface;
 use Hryvinskyi\EmailTransport\Api\MessageReaderInterface;
+use Hryvinskyi\EmailTransport\Model\MessageRewriter;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Exception\MailException;
@@ -70,14 +72,17 @@ class ResendTest extends AdminPageTestCase
     protected $httpMethod = HttpRequest::METHOD_POST;
 
     /**
-     * @var RecordingTransportFactory
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
+     * @var RecordingTransportFactory|null
      */
-    private RecordingTransportFactory $transports;
+    private ?RecordingTransportFactory $transports = null;
 
     /**
-     * @var int
+     * @var int|null
      */
-    private int $storeBefore;
+    private ?int $storeBefore = null;
 
     protected function setUp(): void
     {
@@ -91,7 +96,9 @@ class ResendTest extends AdminPageTestCase
     protected function tearDown(): void
     {
         self::objects()->removeSharedInstance(MessageRebuilder::class);
-        self::service(StoreManagerInterface::class)->setCurrentStore($this->storeBefore);
+        self::objects()->removeSharedInstance(EmailResender::class);
+        self::objects()->removeSharedInstance(MessageRewriter::class);
+        self::service(StoreManagerInterface::class)->setCurrentStore($this->storeBefore());
         RecordingTransportFactory::restore(self::objects());
         parent::tearDown();
     }
@@ -176,7 +183,7 @@ class ResendTest extends AdminPageTestCase
 
         $this->post(self::RESEND, ['entry_id' => (string) $originalId, 'recipient' => 'qa@example.com']);
 
-        self::assertSame([], $this->transports->sent());
+        self::assertSame([], $this->transports()->sent());
         $this->assertSessionMessages(
             self::equalTo([
                 'The email was not resent: sending it to another address needs the permission to view message content.',
@@ -194,7 +201,7 @@ class ResendTest extends AdminPageTestCase
         $this->post(self::RESEND, ['entry_id' => (string) $originalId]);
 
         self::assertSame(403, $this->httpResponse()->getHttpResponseCode());
-        self::assertSame([], $this->transports->sent());
+        self::assertSame([], $this->transports()->sent());
     }
 
     #[Config('system/smtp/disable', '0', ScopeInterface::SCOPE_STORE, 'default')]
@@ -206,7 +213,7 @@ class ResendTest extends AdminPageTestCase
         $this->dispatch(self::RESEND);
 
         self::assertSame(404, $this->httpResponse()->getHttpResponseCode());
-        self::assertSame([], $this->transports->sent());
+        self::assertSame([], $this->transports()->sent());
     }
 
     #[Config('system/smtp/disable', '0', ScopeInterface::SCOPE_STORE, 'default')]
@@ -216,7 +223,7 @@ class ResendTest extends AdminPageTestCase
 
         $this->post(self::RESEND, ['entry_id' => (string) $originalId]);
 
-        self::assertSame([], $this->transports->sent());
+        self::assertSame([], $this->transports()->sent());
         $this->assertSessionMessages(
             self::equalTo(['This email cannot be resent because its content was not saved.']),
             MessageInterface::TYPE_ERROR
@@ -228,11 +235,35 @@ class ResendTest extends AdminPageTestCase
     {
         [$originalId] = $this->seedOriginal();
 
-        $this->post(self::RESEND, ['entry_id' => (string) $originalId, 'recipient' => 'qa@@example']);
+        $this->post(self::RESEND, ['entry_id' => (string) $originalId, 'recipient' => 'new@@example.com']);
 
-        self::assertSame([], $this->transports->sent());
+        self::assertSame([], $this->transports()->sent());
         $this->assertSessionMessages(
-            self::equalTo(['&quot;qa@@example&quot; is not an email address a mail can be sent to.']),
+            self::equalTo(['&quot;new@@example.com&quot; is not an email address a mail can be sent to.']),
+            MessageInterface::TYPE_ERROR
+        );
+    }
+
+    /**
+     * A store whose mail no adapter of the rewrite port knows: the port's own refusal is what the admin reads
+     */
+    #[Config('system/smtp/disable', '0', ScopeInterface::SCOPE_STORE, 'default')]
+    public function testAMailNoAdapterCanRewriteIsRefusedWithThePortsReasonAndNothingIsSent(): void
+    {
+        [$originalId] = $this->seedOriginal();
+        $objects = self::objects();
+        $objects->removeSharedInstance(MessageRebuilder::class);
+        $objects->removeSharedInstance(EmailResender::class);
+        $objects->addSharedInstance(
+            $objects->create(MessageRewriter::class, ['rewriters' => []]),
+            MessageRewriter::class
+        );
+
+        $this->post(self::RESEND, ['entry_id' => (string) $originalId]);
+
+        self::assertSame([], $this->transports()->sent());
+        $this->assertSessionMessages(
+            self::equalTo(['This email cannot be rewritten: no adapter knows how it is built.']),
             MessageInterface::TYPE_ERROR
         );
     }
@@ -245,7 +276,7 @@ class ResendTest extends AdminPageTestCase
 
         $this->post(self::RESEND, ['entry_id' => (string) $originalId]);
 
-        self::assertCount(1, $this->transports->sent());
+        self::assertCount(1, $this->transports()->sent());
         $this->assertSessionMessages(
             self::equalTo(['The email was resent. It was not logged.']),
             MessageInterface::TYPE_SUCCESS
@@ -256,7 +287,7 @@ class ResendTest extends AdminPageTestCase
     public function testATransportFailureIsShownWithTheServersAnswer(): void
     {
         [$originalId] = $this->seedOriginal();
-        $this->transports->failWith(new MailException(
+        $this->transports()->failWith(new MailException(
             __('Transport error: Unable to send mail at this time.'),
             new \RuntimeException('550 mailbox unavailable')
         ));
@@ -282,7 +313,7 @@ class ResendTest extends AdminPageTestCase
 
         $this->post(self::RESEND, ['entry_id' => (string) $originalId]);
 
-        self::assertSame([], $this->transports->sent());
+        self::assertSame([], $this->transports()->sent());
         $this->assertSessionMessages(self::isEmpty(), MessageInterface::TYPE_SUCCESS);
         $warnings = $this->getMessages(MessageInterface::TYPE_WARNING);
         self::assertCount(1, $warnings);
@@ -299,7 +330,7 @@ class ResendTest extends AdminPageTestCase
     public function testAResendSentElsewhereNamesWhereItWentAndWhy(): void
     {
         [$originalId] = $this->seedOriginal();
-        $this->transports->onSend(static function (EmailMessageInterface $sent): void {
+        $this->transports()->onSend(static function (EmailMessageInterface $sent): void {
             self::service(DeliveryNotesInterface::class)->add(
                 $sent,
                 self::service(DeliveryNoteFactoryInterface::class)->redirected(
@@ -311,7 +342,7 @@ class ResendTest extends AdminPageTestCase
 
         $this->post(self::RESEND, ['entry_id' => (string) $originalId]);
 
-        self::assertCount(1, $this->transports->sent());
+        self::assertCount(1, $this->transports()->sent());
         $this->assertSessionMessages(self::isEmpty(), MessageInterface::TYPE_SUCCESS);
         $this->assertSessionMessages(
             self::equalTo([
@@ -328,13 +359,13 @@ class ResendTest extends AdminPageTestCase
         [$originalId] = $this->seedOriginal();
         $rebuilder = $this->createMock(MessageRebuilder::class);
         $rebuilder->method('rebuild')->willThrowException(new \UnexpectedValueException(
-            'Symfony\\Component\\Mime\\Part\\DataPart could not be built from the saved file.'
+            "SQLSTATE[42S02]: Base table or view not found: 1146 Table 'hryvinskyi_email_log_attachment' doesn't exist"
         ));
         self::objects()->addSharedInstance($rebuilder, MessageRebuilder::class);
 
         $this->post(self::RESEND, ['entry_id' => (string) $originalId]);
 
-        self::assertSame([], $this->transports->sent());
+        self::assertSame([], $this->transports()->sent());
         $this->assertSessionMessages(
             self::equalTo(['The email could not be resent. The error is in the log.']),
             MessageInterface::TYPE_ERROR
@@ -389,7 +420,7 @@ class ResendTest extends AdminPageTestCase
      */
     private function onlySent(): MailSnapshotInterface
     {
-        $sent = $this->transports->sent();
+        $sent = $this->transports()->sent();
         self::assertCount(1, $sent, 'One mail reached the transport.');
 
         return self::service(MessageReaderInterface::class)->read($sent[0]);
@@ -441,5 +472,23 @@ class ResendTest extends AdminPageTestCase
         self::assertInstanceOf(ObjectManager::class, $objects);
 
         return $objects;
+    }
+
+    /**
+     * @return RecordingTransportFactory
+     */
+    private function transports(): RecordingTransportFactory
+    {
+        return $this->transports ?? self::fail('The transports are set before each test.');
+    }
+
+    /**
+     * The store the test began in
+     *
+     * @return int
+     */
+    private function storeBefore(): int
+    {
+        return $this->storeBefore ?? self::fail('The store is read before each test.');
     }
 }

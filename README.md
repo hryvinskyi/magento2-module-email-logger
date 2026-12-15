@@ -3,13 +3,14 @@
 Logs every email the store sends as an activity of the Activity Log, with its recipients, content and outcome.
 
 ## Requirements
-- Magento Open Source or Adobe Commerce 2.4.8 or later. Version 2.0 reads mail through Symfony Mime, which Magento
-  uses from 2.4.8 on; on Magento 2.4.7 and older, stay on 1.1.0.
-- PHP 8.3, 8.4 or 8.5, with the sodium extension (Magento requires it too).
+- Magento Open Source or Adobe Commerce 2.4.6 or later (`magento/framework` 103.0.6). The module reads and resends
+  mail through the email transport module, so it works with the laminas-mail of Magento 2.4.7 and earlier and the
+  Symfony Mime of 2.4.8 and later.
+- PHP 8.1 or later, with the sodium extension (Magento requires it too).
 - `hryvinskyi/magento2-base` `^2.3 || ^3.0`.
 - `hryvinskyi/magento2-activity-log` `^1.4`. Each logged email is an activity of the Activity Log's **Email**
   channel. While the Activity Log journal is switched off, no email is recorded.
-- `hryvinskyi/magento2-email-transport` `^1.0`. It reads the mail, and it carries what other plugins on the mail
+- `hryvinskyi/magento2-email-transport` `^1.1`. It reads and rewrites the mail, and it carries what other plugins on the mail
   transport decided about a mail (held back, or sent to other recipients) to the log.
 
 ## Installation
@@ -17,7 +18,7 @@ Install and enable the Activity Log first, as its own installation describes: Ma
 any module in its chain of requirements is disabled. Then run from the Magento root:
 
 ```
-composer require hryvinskyi/magento2-module-email-logger:"^2.0"
+composer require hryvinskyi/magento2-module-email-logger:"^2.1"
 bin/magento module:enable Hryvinskyi_Base Hryvinskyi_EmailTransport Hryvinskyi_EmailLogger
 bin/magento setup:upgrade
 bin/magento setup:di:compile  # production mode only
@@ -80,6 +81,8 @@ email it resent; the logged one is not changed.
   to its recipients; a warning **The email was not sent:** with the reason when it was held back; a warning naming
   the addresses it went to instead, with the reason, when it was sent elsewhere. Each notice links to the new email's
   log, or says the email was not logged.
+- An email the store cannot rewrite (one built in a way no adapter of the email transport module knows) is not
+  resent: the admin sees **This email cannot be rewritten: no adapter knows how it is built.**
 - A failure the transport reports is shown with the mail server's answer. Any other failure is written with its trace
   to `var/log/exception.log`, and the admin sees **The email could not be resent. The error is in the log.**
 - Other modules resend through `Api\EmailResenderInterface::resend()`. It returns an `Api\Data\ResendResultInterface`:
@@ -153,7 +156,7 @@ Two permissions delete a logged email:
   raw MIME body is never kept as an email's content. A body counts as MIME only when its first part opens with a
   header block that names a Content-Type, so a plain-text email that only starts with a line of dashes stays plain
   text.
-- Magento 2.4.8 or later and the Activity Log are required.
+- Magento 2.4.6 or later and the Activity Log are required.
 
 ## License
 MIT.

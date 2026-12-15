@@ -38,14 +38,17 @@ class EmailResenderTest extends TestCase
     private const DELETED_STORE_ID = 9999;
 
     /**
-     * @var RecordingTransportFactory
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
+     * @var RecordingTransportFactory|null
      */
-    private RecordingTransportFactory $transports;
+    private ?RecordingTransportFactory $transports = null;
 
     /**
-     * @var int
+     * @var int|null
      */
-    private int $storeBefore;
+    private ?int $storeBefore = null;
 
     protected function setUp(): void
     {
@@ -57,7 +60,7 @@ class EmailResenderTest extends TestCase
 
     protected function tearDown(): void
     {
-        self::service(StoreManagerInterface::class)->setCurrentStore($this->storeBefore);
+        self::service(StoreManagerInterface::class)->setCurrentStore($this->storeBefore());
         RecordingTransportFactory::restore(self::objects());
     }
 
@@ -70,7 +73,7 @@ class EmailResenderTest extends TestCase
 
         $activityId = self::service(EmailResenderInterface::class)->resend($originalId)->getActivityId();
 
-        self::assertCount(1, $this->transports->sent());
+        self::assertCount(1, $this->transports()->sent());
         self::assertNotNull($activityId, 'The resent mail is logged where the default store view logs mail.');
         $resent = self::service(EmailLogEntryRepositoryInterface::class)->getByActivityId($activityId);
         self::assertNotNull($resent);
@@ -85,7 +88,7 @@ class EmailResenderTest extends TestCase
     {
         $originalId = $this->seed((int) self::service(StoreManagerInterface::class)->getStore('default')->getId());
         $failure = new MailException(__('Transport error: Unable to send mail at this time.'));
-        $this->transports->failWith($failure);
+        $this->transports()->failWith($failure);
 
         try {
             self::service(EmailResenderInterface::class)->resend($originalId);
@@ -156,5 +159,23 @@ class EmailResenderTest extends TestCase
         self::assertInstanceOf(ObjectManager::class, $objects);
 
         return $objects;
+    }
+
+    /**
+     * @return RecordingTransportFactory
+     */
+    private function transports(): RecordingTransportFactory
+    {
+        return $this->transports ?? self::fail('The transports are set before each test.');
+    }
+
+    /**
+     * The store the test began in
+     *
+     * @return int
+     */
+    private function storeBefore(): int
+    {
+        return $this->storeBefore ?? self::fail('The store is read before each test.');
     }
 }

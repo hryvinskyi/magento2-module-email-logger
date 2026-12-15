@@ -25,10 +25,10 @@ use Magento\Framework\DB\Adapter\Pdo\Mysql;
  */
 class LegacyMails
 {
-    private const string ACTIVITY_TABLE = 'hryvinskyi_activity_log';
-    private const string SENDER = 'Store <store@example.com>';
-    private const string RECIPIENTS = '<jane@example.com>';
-    private const string SENT_AT = '2025-01-15 10:00:00';
+    private const ACTIVITY_TABLE = 'hryvinskyi_activity_log';
+    private const SENDER = 'Store <store@example.com>';
+    private const RECIPIENTS = '<jane@example.com>';
+    private const SENT_AT = '2025-01-15 10:00:00';
 
     /**
      * @param ResourceConnection $resourceConnection

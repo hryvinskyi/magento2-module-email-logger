@@ -21,7 +21,7 @@ use Magento\Framework\DB\Select;
  */
 class RecipientEntries implements RecipientEntriesInterface
 {
-    private const string ADDRESS_ALIAS = 'address';
+    private const ADDRESS_ALIAS = 'address';
 
     /**
      * @param ResourceConnection $resourceConnection

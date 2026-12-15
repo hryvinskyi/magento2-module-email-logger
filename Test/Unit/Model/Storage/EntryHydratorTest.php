@@ -94,6 +94,7 @@ class EntryHydratorTest extends TestCase
     }
 
     /**
+     * @dataProvider valuesOutsideTheirSet
      * @param \Closure(self): mixed $read
      * @param string $named
      */

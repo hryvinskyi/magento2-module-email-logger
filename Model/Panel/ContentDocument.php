@@ -42,7 +42,28 @@ class ContentDocument
 
         return match ($type) {
             BodyType::Html => $content,
-            BodyType::Plain => '<pre style="white-space:pre-wrap">' . $this->escaper->escapeHtml($content) . '</pre>',
+            BodyType::Plain => '<pre style="white-space:pre-wrap">'
+                . $this->text($this->escaper->escapeHtml($content))
+                . '</pre>',
         };
+    }
+
+    /**
+     * The escaped text, which the escaper gives as a string for the string it is given
+     *
+     * Some versions of the escaper declare their answer as a string or a list, whichever they were given. Anything but
+     * a string here means the escaper no longer escapes text as text, so it is refused rather than printed.
+     *
+     * @param mixed $escaped
+     * @return string
+     * @throws \UnexpectedValueException
+     */
+    private function text(mixed $escaped): string
+    {
+        if (is_string($escaped)) {
+            return $escaped;
+        }
+
+        throw new \UnexpectedValueException('The escaper did not give the escaped text as a string.');
     }
 }

@@ -60,6 +60,7 @@ class StoredValueLimitTest extends TestCase
     }
 
     /**
+     * @dataProvider packetSizes
      * @param \Closure(AdapterInterface&MockObject): void $server
      * @param int $expected
      */

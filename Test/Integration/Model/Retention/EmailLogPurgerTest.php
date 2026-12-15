@@ -39,14 +39,17 @@ class EmailLogPurgerTest extends TestCase
     private const DELETED_STORE_ID = 9999;
 
     /**
-     * @var ResourceConnection
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
+     * @var ResourceConnection|null
      */
-    private ResourceConnection $resourceConnection;
+    private ?ResourceConnection $resourceConnection = null;
 
     /**
-     * @var EmailEntries
+     * @var EmailEntries|null
      */
-    private EmailEntries $entries;
+    private ?EmailEntries $entries = null;
 
     protected function setUp(): void
     {
@@ -61,8 +64,8 @@ class EmailLogPurgerTest extends TestCase
 
     public function testEachStoreViewsEntriesPastItsDaysAreRemovedWithTheirActivities(): void
     {
-        $connection = $this->resourceConnection->getConnection();
-        $connection->delete($this->resourceConnection->getTableName(EntryTable::TABLE));
+        $connection = $this->resourceConnection()->getConnection();
+        $connection->delete($this->resourceConnection()->getTableName(EntryTable::TABLE));
         $this->days(ScopeConfigInterface::SCOPE_TYPE_DEFAULT, 0, sent: '10', failed: '0');
         $this->days(ScopeInterface::SCOPE_STORES, self::STORE_ID, sent: '30', failed: '90');
         self::service(ReinitableConfigInterface::class)->reinit();
@@ -137,8 +140,8 @@ class EmailLogPurgerTest extends TestCase
      */
     private function days(string $scope, int $scopeId, string $sent, string $failed): void
     {
-        $connection = $this->resourceConnection->getConnection();
-        $table = $this->resourceConnection->getTableName('core_config_data');
+        $connection = $this->resourceConnection()->getConnection();
+        $table = $this->resourceConnection()->getTableName('core_config_data');
         foreach ([Config::XML_PATH_SENT_DAYS => $sent, Config::XML_PATH_FAILED_DAYS => $failed] as $path => $value) {
             $connection->insertOnDuplicate(
                 $table,
@@ -158,7 +161,7 @@ class EmailLogPurgerTest extends TestCase
      */
     private function entry(int $storeId, EmailStatus $status, int $daysAgo): array
     {
-        return $this->entries->journaled($this->entries->mail(
+        return $this->entries()->journaled($this->entries()->mail(
             storeId: $storeId,
             sentAt: $this->daysAgo($daysAgo),
             status: $status
@@ -174,7 +177,9 @@ class EmailLogPurgerTest extends TestCase
      */
     private function unjournaledEntry(int $storeId, int $daysAgo): int
     {
-        return $this->entries->unjournaled($this->entries->mail(storeId: $storeId, sentAt: $this->daysAgo($daysAgo)));
+        return $this->entries()->unjournaled(
+            $this->entries()->mail(storeId: $storeId, sentAt: $this->daysAgo($daysAgo))
+        );
     }
 
     /**
@@ -196,10 +201,10 @@ class EmailLogPurgerTest extends TestCase
      */
     private function remainingEntries(array $entryIds): array
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
         $stored = array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $connection->fetchCol(
             $connection->select()
-                ->from($this->resourceConnection->getTableName(EntryTable::TABLE), [EntryTable::ID])
+                ->from($this->resourceConnection()->getTableName(EntryTable::TABLE), [EntryTable::ID])
                 ->where(EntryTable::ID . ' IN (?)', $entryIds)
         ));
 
@@ -214,10 +219,10 @@ class EmailLogPurgerTest extends TestCase
      */
     private function remainingActivities(array $activityIds): array
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
         $stored = array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $connection->fetchCol(
             $connection->select()
-                ->from($this->resourceConnection->getTableName('hryvinskyi_activity_log'), ['entity_id'])
+                ->from($this->resourceConnection()->getTableName('hryvinskyi_activity_log'), ['entity_id'])
                 ->where('entity_id IN (?)', $activityIds)
         ));
 
@@ -253,5 +258,21 @@ class EmailLogPurgerTest extends TestCase
         self::assertInstanceOf($type, $service);
 
         return $service;
+    }
+
+    /**
+     * @return ResourceConnection
+     */
+    private function resourceConnection(): ResourceConnection
+    {
+        return $this->resourceConnection ?? self::fail('The resource connection is set before each test.');
+    }
+
+    /**
+     * @return EmailEntries
+     */
+    private function entries(): EmailEntries
+    {
+        return $this->entries ?? self::fail('The entries are set before each test.');
     }
 }

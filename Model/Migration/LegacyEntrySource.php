@@ -23,8 +23,8 @@ use Magento\Framework\DB\Select;
  */
 class LegacyEntrySource
 {
-    private const string ALIAS = 'entry';
-    private const string HAS_ADDRESSES = 'has_addresses';
+    private const ALIAS = 'entry';
+    private const HAS_ADDRESSES = 'has_addresses';
 
     /**
      * @param ResourceConnection $resourceConnection

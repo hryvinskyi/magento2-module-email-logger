@@ -19,9 +19,9 @@ namespace Hryvinskyi\EmailLogger\Model\Attachment;
  */
 class DownloadDisposition
 {
-    private const string FALLBACK_NAME = 'attachment';
-    private const string UNSAFE_IN_QUOTES = '/[^\x20-\x7E]|["\\\\\/;]/u';
-    private const string UNSAFE_ENCODED = '/[\x00-\x1F\x7F\/\\\\]/u';
+    private const FALLBACK_NAME = 'attachment';
+    private const UNSAFE_IN_QUOTES = '/[^\x20-\x7E]|["\\\\\/;]/u';
+    private const UNSAFE_ENCODED = '/[\x00-\x1F\x7F\/\\\\]/u';
 
     /**
      * The header value for a file of this name

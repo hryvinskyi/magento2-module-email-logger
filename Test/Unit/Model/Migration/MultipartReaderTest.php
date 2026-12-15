@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
  */
 class MultipartReaderTest extends TestCase
 {
-    private const string HTML_PART = "Content-Type: text/html; charset=utf-8\r\n"
+    private const HTML_PART = "Content-Type: text/html; charset=utf-8\r\n"
         . "Content-Transfer-Encoding: quoted-printable\r\n"
         . "\r\n"
         . "<p style=3D\"color: red\">Thank you</p>\r\n";
@@ -73,6 +73,7 @@ class MultipartReaderTest extends TestCase
     }
 
     /**
+     * @dataProvider cutBodies
      * @param string $body
      * @param list<array{type: string, attachment: bool, content: string}> $leaves
      */

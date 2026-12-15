@@ -30,8 +30,8 @@ use Magento\Store\Model\StoreManagerInterface;
  */
 class LegacyActivity
 {
-    public const string UNKNOWN_ACTOR = 'unknown (logged before 2.0)';
-    private const string SENT_AT_PATTERN = '/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/';
+    public const UNKNOWN_ACTOR = 'unknown (logged before 2.0)';
+    private const SENT_AT_PATTERN = '/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/';
 
     /**
      * @param EmailActivityTerms $terms

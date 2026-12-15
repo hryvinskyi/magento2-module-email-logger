@@ -45,6 +45,9 @@ class RecordedSendingTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider failingReads
+     */
     #[DataProvider('failingReads')]
     public function testAFailedReadIsLoggedAndTheMailIsSentOnceAndNothingIsRecorded(
         bool $readFails,

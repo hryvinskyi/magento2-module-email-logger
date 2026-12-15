@@ -29,11 +29,14 @@ class DownloadTest extends AdminPageTestCase
     protected $resource = 'Hryvinskyi_EmailLogger::content';
 
     /**
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
      * The id of the file whose bytes were saved
      *
-     * @var int
+     * @var int|null
      */
-    private int $savedId = 0;
+    private ?int $savedId = null;
 
     protected function setUp(): void
     {
@@ -45,12 +48,12 @@ class DownloadTest extends AdminPageTestCase
         ]));
         [$saved] = self::attachmentsOf($entryId);
         $this->savedId = $saved->getId();
-        $this->uri = sprintf(self::DOWNLOAD, $this->savedId);
+        $this->uri = sprintf(self::DOWNLOAD, $this->savedId());
     }
 
     public function testAnAdminWhoMayViewContentDownloadsTheSavedBytesAsAFile(): void
     {
-        $body = $this->download(sprintf(self::DOWNLOAD, $this->savedId));
+        $body = $this->download(sprintf(self::DOWNLOAD, $this->savedId()));
 
         self::assertSame(200, $this->httpResponse()->getHttpResponseCode());
         self::assertSame(self::PDF, $body);
@@ -62,5 +65,15 @@ class DownloadTest extends AdminPageTestCase
         self::assertSame('nosniff', $this->header('X-Content-Type-Options'));
         self::assertSame((string) strlen(self::PDF), $this->header('Content-Length'));
         self::assertStringContainsString('no-store', (string) $this->header('Cache-Control'));
+    }
+
+    /**
+     * The id of the file whose bytes were saved
+     *
+     * @return int
+     */
+    private function savedId(): int
+    {
+        return $this->savedId ?? self::fail('The file is saved before each test.');
     }
 }

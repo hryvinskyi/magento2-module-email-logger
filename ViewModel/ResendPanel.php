@@ -27,9 +27,9 @@ use Magento\Framework\View\Element\Block\ArgumentInterface;
  */
 class ResendPanel implements ArgumentInterface
 {
-    private const string RESEND_RESOURCE = 'Hryvinskyi_EmailLogger::resend';
-    private const string CONTENT_RESOURCE = 'Hryvinskyi_EmailLogger::content';
-    private const string RESEND_ROUTE = 'hryvinskyi_email_log/log/resend';
+    private const RESEND_RESOURCE = 'Hryvinskyi_EmailLogger::resend';
+    private const CONTENT_RESOURCE = 'Hryvinskyi_EmailLogger::content';
+    private const RESEND_ROUTE = 'hryvinskyi_email_log/log/resend';
 
     /**
      * @param AuthorizationInterface $authorization

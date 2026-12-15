@@ -64,38 +64,42 @@ class UpgradeFrom110Test extends TestCase
         . "--Boundary-M--\r\n";
 
     /**
-     * @var ResourceConnection
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
+     * @var ResourceConnection|null
      */
-    private ResourceConnection $resourceConnection;
+    private ?ResourceConnection $resourceConnection = null;
 
     /**
      * The mails the test stored
      *
-     * @var list<int>
+     * @var list<int>|null
      */
-    private array $entryIds = [];
+    private ?array $entryIds = null;
 
     protected function setUp(): void
     {
         $this->resourceConnection = self::service(ResourceConnection::class);
+        $this->entryIds = [];
         $this->removeSettings();
     }
 
     protected function tearDown(): void
     {
-        $connection = $this->resourceConnection->getConnection();
-        if ($this->entryIds !== []) {
-            $entryTable = $this->resourceConnection->getTableName(EntryTable::TABLE);
+        $connection = $this->resourceConnection()->getConnection();
+        if ($this->entryIds() !== []) {
+            $entryTable = $this->resourceConnection()->getTableName(EntryTable::TABLE);
             $activityIds = $connection->fetchCol(
                 $connection->select()
                     ->from($entryTable, [EntryTable::ACTIVITY_ID])
-                    ->where(EntryTable::ID . ' IN (?)', $this->entryIds)
+                    ->where(EntryTable::ID . ' IN (?)', $this->entryIds())
                     ->where(EntryTable::ACTIVITY_ID . ' IS NOT NULL')
             );
-            $connection->delete($entryTable, [EntryTable::ID . ' IN (?)' => $this->entryIds]);
+            $connection->delete($entryTable, [EntryTable::ID . ' IN (?)' => $this->entryIds()]);
             if ($activityIds !== []) {
                 $connection->delete(
-                    $this->resourceConnection->getTableName(self::ACTIVITY_TABLE),
+                    $this->resourceConnection()->getTableName(self::ACTIVITY_TABLE),
                     ['entity_id IN (?)' => $activityIds]
                 );
             }
@@ -274,8 +278,8 @@ class UpgradeFrom110Test extends TestCase
     private function removeSettings(): void
     {
         foreach ([self::OLD_SECTION . '%', 'email_logger/%'] as $paths) {
-            $this->resourceConnection->getConnection()->delete(
-                $this->resourceConnection->getTableName(self::CONFIG_TABLE),
+            $this->resourceConnection()->getConnection()->delete(
+                $this->resourceConnection()->getTableName(self::CONFIG_TABLE),
                 ['path LIKE ?' => $paths]
             );
         }
@@ -304,8 +308,8 @@ class UpgradeFrom110Test extends TestCase
      */
     private function setting(string $scope, int $scopeId, string $path, string $value): void
     {
-        $this->resourceConnection->getConnection()->insert(
-            $this->resourceConnection->getTableName(self::CONFIG_TABLE),
+        $this->resourceConnection()->getConnection()->insert(
+            $this->resourceConnection()->getTableName(self::CONFIG_TABLE),
             ['scope' => $scope, 'scope_id' => $scopeId, 'path' => $path, 'value' => $value]
         );
     }
@@ -336,12 +340,12 @@ class UpgradeFrom110Test extends TestCase
      */
     private function storedPaths(string $pattern): array
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
 
         return $this->rows($connection->fetchAll(
             $connection->select()
                 ->from(
-                    $this->resourceConnection->getTableName(self::CONFIG_TABLE),
+                    $this->resourceConnection()->getTableName(self::CONFIG_TABLE),
                     ['scope', 'scope_id', 'path', 'value']
                 )
                 ->where('path LIKE ?', $pattern)
@@ -357,13 +361,13 @@ class UpgradeFrom110Test extends TestCase
      */
     private function legacyEntry(array $columns): int
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
         self::assertInstanceOf(Mysql::class, $connection);
-        $table = $this->resourceConnection->getTableName(EntryTable::TABLE);
+        $table = $this->resourceConnection()->getTableName(EntryTable::TABLE);
         $connection->insert($table, $columns);
         $id = $connection->lastInsertId($table);
         self::assertIsNumeric($id);
-        $this->entryIds[] = (int) $id;
+        $this->entryIds = [...$this->entryIds(), (int) $id];
 
         return (int) $id;
     }
@@ -376,10 +380,10 @@ class UpgradeFrom110Test extends TestCase
      */
     private function entry(int $entryId): array
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
         $row = $connection->fetchRow(
             $connection->select()
-                ->from($this->resourceConnection->getTableName(EntryTable::TABLE))
+                ->from($this->resourceConnection()->getTableName(EntryTable::TABLE))
                 ->where(EntryTable::ID . ' = ?', $entryId)
         );
         self::assertIsArray($row);
@@ -397,10 +401,10 @@ class UpgradeFrom110Test extends TestCase
     {
         $activityId = $this->entry($entryId)[EntryTable::ACTIVITY_ID];
         self::assertIsNumeric($activityId, 'The mail is linked to an activity.');
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
         $row = $connection->fetchRow(
             $connection->select()
-                ->from($this->resourceConnection->getTableName(self::ACTIVITY_TABLE), [
+                ->from($this->resourceConnection()->getTableName(self::ACTIVITY_TABLE), [
                     'channel',
                     'action',
                     'outcome',
@@ -424,11 +428,11 @@ class UpgradeFrom110Test extends TestCase
      */
     private function addressRowsOf(array $entryIds): array
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
 
         return $this->rows($connection->fetchAll(
             $connection->select()
-                ->from($this->resourceConnection->getTableName(EntryTable::ADDRESS_TABLE))
+                ->from($this->resourceConnection()->getTableName(EntryTable::ADDRESS_TABLE))
                 ->where(EntryTable::ADDRESS_ENTRY_ID . ' IN (?)', $entryIds)
                 ->order(EntryTable::ADDRESS_ID . ' ASC')
         ));
@@ -442,13 +446,16 @@ class UpgradeFrom110Test extends TestCase
      */
     private function snapshot(array $entryIds): array
     {
-        $connection = $this->resourceConnection->getConnection();
+        $connection = $this->resourceConnection()->getConnection();
 
         return [
             'entries' => array_map($this->entry(...), $entryIds),
             'addresses' => $this->addressRowsOf($entryIds),
             'activities' => $connection->fetchOne(
-                $connection->select()->from($this->resourceConnection->getTableName(self::ACTIVITY_TABLE), ['COUNT(*)'])
+                $connection->select()->from(
+                    $this->resourceConnection()->getTableName(self::ACTIVITY_TABLE),
+                    ['COUNT(*)']
+                )
             ),
             'settings' => $this->storedPaths('email_logger/%'),
         ];
@@ -482,5 +489,23 @@ class UpgradeFrom110Test extends TestCase
         self::assertInstanceOf($type, $service);
 
         return $service;
+    }
+
+    /**
+     * @return ResourceConnection
+     */
+    private function resourceConnection(): ResourceConnection
+    {
+        return $this->resourceConnection ?? self::fail('The resource connection is set before each test.');
+    }
+
+    /**
+     * The mails the test stored
+     *
+     * @return list<int>
+     */
+    private function entryIds(): array
+    {
+        return $this->entryIds ?? self::fail('The stored mails are reset before each test.');
     }
 }

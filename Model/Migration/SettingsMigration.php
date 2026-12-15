@@ -24,12 +24,12 @@ use Magento\Framework\App\ResourceConnection;
  */
 class SettingsMigration
 {
-    private const string CONFIG_TABLE = 'core_config_data';
+    private const CONFIG_TABLE = 'core_config_data';
 
     /**
      * Old path => new path
      */
-    private const array PATHS = [
+    private const PATHS = [
         'system/hryvinskyi_email_log/email_logging_enabled' => Config::XML_PATH_ENABLED,
         'system/hryvinskyi_email_log/logging_errors_enabled' => Config::XML_PATH_LOG_FAILURES,
         'system/hryvinskyi_email_log/save_email_content_enabled' => Config::XML_PATH_SAVE_CONTENT,

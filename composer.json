@@ -2,7 +2,7 @@
     "name": "hryvinskyi/magento2-module-email-logger",
     "description": "Logs every email the store sends as an activity of the Activity Log, with its recipients, content and outcome",
     "type": "magento2-module",
-    "version": "2.0.1",
+    "version": "2.1.0",
     "license": "MIT",
     "authors": [
         {
@@ -11,18 +11,17 @@
         }
     ],
     "require": {
-        "php": "~8.3.0||~8.4.0||~8.5.0",
+        "php": "^8.1",
         "ext-sodium": "*",
         "hryvinskyi/magento2-activity-log": "^1.4",
         "hryvinskyi/magento2-base": "^2.3 || ^3.0",
-        "hryvinskyi/magento2-email-transport": "^1.0",
-        "magento/framework": ">=103.0.8",
+        "hryvinskyi/magento2-email-transport": "^1.1",
+        "magento/framework": ">=103.0.6",
         "magento/module-backend": "*",
         "magento/module-config": "*",
         "magento/module-email": "*",
         "magento/module-store": "*",
-        "magento/module-ui": "*",
-        "symfony/mime": "^6.4 || ^7.4"
+        "magento/module-ui": "*"
     },
     "suggest": {
         "hryvinskyi/magento2-email-diagnostics": "Sends a test email from the admin, which the log records like any other email, and checks the settings that most often stop mail",

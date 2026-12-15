@@ -36,24 +36,27 @@ class EntryStorageTest extends TestCase
     private const UNKNOWN_ACTIVITY_ID = 2000000000;
 
     /**
-     * @var EmailEntries
+     * Each property of this test accepts null and is read through its accessor: the integration framework of
+     * some Magento versions sets every property of a test class to null once the class has run.
+     *
+     * @var EmailEntries|null
      */
-    private EmailEntries $entries;
+    private ?EmailEntries $entries = null;
 
     /**
-     * @var EmailLogEntryRepositoryInterface
+     * @var EmailLogEntryRepositoryInterface|null
      */
-    private EmailLogEntryRepositoryInterface $repository;
+    private ?EmailLogEntryRepositoryInterface $repository = null;
 
     /**
-     * @var EntryWriter
+     * @var EntryWriter|null
      */
-    private EntryWriter $writer;
+    private ?EntryWriter $writer = null;
 
     /**
-     * @var AdapterInterface
+     * @var AdapterInterface|null
      */
-    private AdapterInterface $connection;
+    private ?AdapterInterface $connection = null;
 
     protected function setUp(): void
     {
@@ -65,14 +68,14 @@ class EntryStorageTest extends TestCase
 
     public function testAnEntryWithAddressesOfEveryRoleReadsBackWithItsFieldsAndAddresses(): void
     {
-        [$activityId, $correlationId] = $this->entries->activity();
-        $mail = $this->entries->mail(
+        [$activityId, $correlationId] = $this->entries()->activity();
+        $mail = $this->entries()->mail(
             addresses: [
-                $this->entries->address(AddressRole::From, 'store@example.com', 'Store'),
-                $this->entries->address(AddressRole::To, 'jane@example.com', 'Jane Doe'),
-                $this->entries->address(AddressRole::Cc, 'copy@example.com'),
-                $this->entries->address(AddressRole::Bcc, 'hidden@example.com', 'Hidden'),
-                $this->entries->address(AddressRole::ReplyTo, 'support@example.com', 'Support'),
+                $this->entries()->address(AddressRole::From, 'store@example.com', 'Store'),
+                $this->entries()->address(AddressRole::To, 'jane@example.com', 'Jane Doe'),
+                $this->entries()->address(AddressRole::Cc, 'copy@example.com'),
+                $this->entries()->address(AddressRole::Bcc, 'hidden@example.com', 'Hidden'),
+                $this->entries()->address(AddressRole::ReplyTo, 'support@example.com', 'Support'),
             ],
             storeId: 1,
             sentAt: '2026-03-04 05:06:07',
@@ -86,8 +89,8 @@ class EntryStorageTest extends TestCase
             bcc: 'Hidden <hidden@example.com>'
         );
 
-        $entryId = $this->writer->add($mail, $activityId, $correlationId);
-        $entry = $this->repository->get($entryId);
+        $entryId = $this->writer()->add($mail, $activityId, $correlationId);
+        $entry = $this->repository()->get($entryId);
 
         self::assertSame($entryId, $entry->getId());
         self::assertSame($activityId, $entry->getActivityId());
@@ -127,27 +130,27 @@ class EntryStorageTest extends TestCase
         $content = '<html><body>' . str_repeat('<p>Ünïcödé línë of the message</p>', 3000) . '</body></html>';
         self::assertGreaterThan(65535, strlen($content));
 
-        $entryId = $this->entries->unjournaled(
-            $this->entries->mail(content: $content, contentType: BodyType::Html)
+        $entryId = $this->entries()->unjournaled(
+            $this->entries()->mail(content: $content, contentType: BodyType::Html)
         );
 
-        self::assertSame($content, $this->repository->getContent($entryId));
+        self::assertSame($content, $this->repository()->getContent($entryId));
     }
 
     public function testAnEntryIsFoundByItsActivityAndAnUnknownActivityFindsNone(): void
     {
-        [$entryId, $activityId] = $this->entries->journaled($this->entries->mail());
+        [$entryId, $activityId] = $this->entries()->journaled($this->entries()->mail());
 
-        self::assertSame($entryId, $this->repository->getByActivityId($activityId)?->getId());
-        self::assertNull($this->repository->getByActivityId(self::UNKNOWN_ACTIVITY_ID));
+        self::assertSame($entryId, $this->repository()->getByActivityId($activityId)?->getId());
+        self::assertNull($this->repository()->getByActivityId(self::UNKNOWN_ACTIVITY_ID));
     }
 
     public function testDeletingTheActivityInTheJournalRemovesTheEntryWithItsAddressesAndFiles(): void
     {
-        [$entryId, $activityId] = $this->entries->journaled($this->entries->mail(
+        [$entryId, $activityId] = $this->entries()->journaled($this->entries()->mail(
             addresses: [
-                $this->entries->address(AddressRole::To, 'jane@example.com'),
-                $this->entries->address(AddressRole::Cc, 'copy@example.com'),
+                $this->entries()->address(AddressRole::To, 'jane@example.com'),
+                $this->entries()->address(AddressRole::Cc, 'copy@example.com'),
             ],
             attachments: [$this->attachment('invoice.pdf', '%PDF-1.4'), $this->attachment('terms.pdf', null)]
         ));
@@ -159,40 +162,40 @@ class EntryStorageTest extends TestCase
         self::assertSame(0, $this->addressRowsOf($entryId));
         self::assertSame(0, $this->attachmentRowsOf($entryId));
         $this->expectException(NoSuchEntityException::class);
-        $this->repository->get($entryId);
+        $this->repository()->get($entryId);
     }
 
     public function testRemovingTheMailAnEntryResentKeepsTheEntryAndForgetsWhereItCameFrom(): void
     {
-        [$originalId, $originalActivityId] = $this->entries->journaled($this->entries->mail());
-        [$resentId] = $this->entries->journaled($this->entries->mail(resentFromEntryId: $originalId));
-        self::assertSame($originalId, $this->repository->get($resentId)->getResentFromEntryId());
+        [$originalId, $originalActivityId] = $this->entries()->journaled($this->entries()->mail());
+        [$resentId] = $this->entries()->journaled($this->entries()->mail(resentFromEntryId: $originalId));
+        self::assertSame($originalId, $this->repository()->get($resentId)->getResentFromEntryId());
 
         $this->service(ActivityRepositoryInterface::class)->deleteByIds([$originalActivityId]);
 
-        self::assertNull($this->repository->get($resentId)->getResentFromEntryId());
+        self::assertNull($this->repository()->get($resentId)->getResentFromEntryId());
     }
 
     public function testAFileNobodyStoredIsRefusedAndHasNoBytes(): void
     {
-        $entryId = $this->entries->unjournaled($this->entries->mail(
+        $entryId = $this->entries()->unjournaled($this->entries()->mail(
             attachments: [$this->attachment('invoice.pdf', '%PDF-1.4')]
         ));
-        $stored = $this->repository->get($entryId)->getAttachments()[0]->getId();
+        $stored = $this->repository()->get($entryId)->getAttachments()[0]->getId();
         $unknown = $stored + 1000000;
 
-        self::assertSame('%PDF-1.4', $this->repository->getAttachmentContent($stored));
-        self::assertNull($this->repository->getAttachmentContent($unknown));
+        self::assertSame('%PDF-1.4', $this->repository()->getAttachmentContent($stored));
+        self::assertNull($this->repository()->getAttachmentContent($unknown));
         $this->expectException(NoSuchEntityException::class);
-        $this->repository->getAttachment($unknown);
+        $this->repository()->getAttachment($unknown);
     }
 
     public function testFileTextsLongerThanTheirColumnsAreStoredCutRatherThanFailingTheWrite(): void
     {
-        $mode = $this->connection->fetchOne('SELECT @@SESSION.sql_mode');
-        $this->connection->query("SET SESSION sql_mode = 'STRICT_ALL_TABLES'");
+        $mode = $this->connection()->fetchOne('SELECT @@SESSION.sql_mode');
+        $this->connection()->query("SET SESSION sql_mode = 'STRICT_ALL_TABLES'");
         try {
-            $entryId = $this->entries->unjournaled($this->entries->mail(attachments: [
+            $entryId = $this->entries()->unjournaled($this->entries()->mail(attachments: [
                 $this->attachment(
                     str_repeat('Ж', 300),
                     'payload',
@@ -201,10 +204,10 @@ class EntryStorageTest extends TestCase
                 ),
             ]));
         } finally {
-            $this->connection->query('SET SESSION sql_mode = ?', [(string) $mode]);
+            $this->connection()->query('SET SESSION sql_mode = ?', [(string) $mode]);
         }
 
-        $file = $this->repository->get($entryId)->getAttachments()[0];
+        $file = $this->repository()->get($entryId)->getAttachments()[0];
         self::assertSame(
             [str_repeat('Ж', 255), substr('application/' . str_repeat('x', 200), 0, 128), str_repeat('c', 255)],
             [$file->getFileName(), $file->getContentType(), $file->getContentId()]
@@ -213,19 +216,19 @@ class EntryStorageTest extends TestCase
 
     public function testAWriteThatFailsInsideTheCallersTransactionLeavesThatTransactionCommittable(): void
     {
-        $level = $this->connection->getTransactionLevel();
-        $this->connection->beginTransaction();
+        $level = $this->connection()->getTransactionLevel();
+        $this->connection()->beginTransaction();
 
         $failed = false;
         try {
-            $this->writer->add($this->entries->mail(), self::UNKNOWN_ACTIVITY_ID, 'unknown-activity');
+            $this->writer()->add($this->entries()->mail(), self::UNKNOWN_ACTIVITY_ID, 'unknown-activity');
         } catch (\Throwable) {
             $failed = true;
         }
-        $this->connection->commit();
+        $this->connection()->commit();
 
         self::assertTrue($failed, 'An entry linked to an activity that does not exist must not be stored.');
-        self::assertSame($level, $this->connection->getTransactionLevel());
+        self::assertSame($level, $this->connection()->getTransactionLevel());
     }
 
     /**
@@ -253,40 +256,40 @@ class EntryStorageTest extends TestCase
                 return null;
             }
         };
-        $table = $this->connection->getTableName('hryvinskyi_email_log');
+        $table = $this->connection()->getTableName('hryvinskyi_email_log');
 
         try {
-            self::assertSame(0, $this->connection->getTransactionLevel());
+            self::assertSame(0, $this->connection()->getTransactionLevel());
             $failed = false;
             try {
-                $this->entries->unjournaled($this->entries->mail(addresses: [$unreadable], subject: $subject));
+                $this->entries()->unjournaled($this->entries()->mail(addresses: [$unreadable], subject: $subject));
             } catch (\RuntimeException) {
                 $failed = true;
             }
 
             self::assertTrue($failed);
-            self::assertSame(0, $this->connection->getTransactionLevel());
-            self::assertSame(0, (int) $this->connection->fetchOne(
-                $this->connection->select()->from($table, ['COUNT(*)'])->where('email_subject = ?', $subject)
+            self::assertSame(0, $this->connection()->getTransactionLevel());
+            self::assertSame(0, (int) $this->connection()->fetchOne(
+                $this->connection()->select()->from($table, ['COUNT(*)'])->where('email_subject = ?', $subject)
             ));
         } finally {
-            $this->connection->delete($table, ['email_subject = ?' => $subject]);
+            $this->connection()->delete($table, ['email_subject = ?' => $subject]);
         }
     }
 
     public function testADisplayNameLongerThanItsColumnIsStoredCutRatherThanFailingTheWrite(): void
     {
-        $mode = $this->connection->fetchOne('SELECT @@SESSION.sql_mode');
-        $this->connection->query("SET SESSION sql_mode = 'STRICT_ALL_TABLES'");
+        $mode = $this->connection()->fetchOne('SELECT @@SESSION.sql_mode');
+        $this->connection()->query("SET SESSION sql_mode = 'STRICT_ALL_TABLES'");
         try {
-            $entryId = $this->entries->unjournaled($this->entries->mail(addresses: [
-                $this->entries->address(AddressRole::To, 'jane@example.com', str_repeat('Ж', 300)),
+            $entryId = $this->entries()->unjournaled($this->entries()->mail(addresses: [
+                $this->entries()->address(AddressRole::To, 'jane@example.com', str_repeat('Ж', 300)),
             ]));
         } finally {
-            $this->connection->query('SET SESSION sql_mode = ?', [(string) $mode]);
+            $this->connection()->query('SET SESSION sql_mode = ?', [(string) $mode]);
         }
 
-        self::assertSame(str_repeat('Ж', 255), $this->repository->get($entryId)->getAddresses()[0]->getName());
+        self::assertSame(str_repeat('Ж', 255), $this->repository()->get($entryId)->getAddresses()[0]->getName());
     }
 
     /**
@@ -297,11 +300,11 @@ class EntryStorageTest extends TestCase
      */
     private function addressRowsOf(int $entryId): int
     {
-        $select = $this->connection->select()
-            ->from($this->connection->getTableName('hryvinskyi_email_log_address'), ['COUNT(*)'])
+        $select = $this->connection()->select()
+            ->from($this->connection()->getTableName('hryvinskyi_email_log_address'), ['COUNT(*)'])
             ->where('log_entry_id = ?', $entryId);
 
-        return (int) $this->connection->fetchOne($select);
+        return (int) $this->connection()->fetchOne($select);
     }
 
     /**
@@ -312,11 +315,11 @@ class EntryStorageTest extends TestCase
      */
     private function attachmentRowsOf(int $entryId): int
     {
-        $select = $this->connection->select()
-            ->from($this->connection->getTableName('hryvinskyi_email_log_attachment'), ['COUNT(*)'])
+        $select = $this->connection()->select()
+            ->from($this->connection()->getTableName('hryvinskyi_email_log_attachment'), ['COUNT(*)'])
             ->where('log_entry_id = ?', $entryId);
 
-        return (int) $this->connection->fetchOne($select);
+        return (int) $this->connection()->fetchOne($select);
     }
 
     /**
@@ -375,5 +378,37 @@ class EntryStorageTest extends TestCase
         self::assertInstanceOf($type, $service);
 
         return $service;
+    }
+
+    /**
+     * @return EmailEntries
+     */
+    private function entries(): EmailEntries
+    {
+        return $this->entries ?? self::fail('The entries are set before each test.');
+    }
+
+    /**
+     * @return EmailLogEntryRepositoryInterface
+     */
+    private function repository(): EmailLogEntryRepositoryInterface
+    {
+        return $this->repository ?? self::fail('The repository is set before each test.');
+    }
+
+    /**
+     * @return EntryWriter
+     */
+    private function writer(): EntryWriter
+    {
+        return $this->writer ?? self::fail('The writer is set before each test.');
+    }
+
+    /**
+     * @return AdapterInterface
+     */
+    private function connection(): AdapterInterface
+    {
+        return $this->connection ?? self::fail('The connection is set before each test.');
     }
 }

@@ -46,7 +46,7 @@ class SwitchedOffRecordingTest extends MailSendingTestCase
 
         $this->transport($mail)->sendMessage();
 
-        self::assertSame([$mail], $this->delivered);
+        self::assertSame([$mail], $this->delivered());
         $this->assertNothingLogged();
     }
 }

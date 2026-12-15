@@ -18,25 +18,25 @@ use Magento\Store\Model\ScopeInterface;
  */
 class Config implements ConfigInterface
 {
-    public const string XML_PATH_ENABLED = 'email_logger/general/enabled';
-    public const string XML_PATH_LOG_FAILURES = 'email_logger/general/log_failures';
-    public const string XML_PATH_SAVE_CONTENT = 'email_logger/general/save_content';
-    public const string XML_PATH_SAVE_ATTACHMENTS = 'email_logger/general/save_attachments';
-    public const string XML_PATH_ATTACHMENT_MAX_SIZE = 'email_logger/general/attachment_max_size';
-    public const string XML_PATH_SENT_DAYS = 'email_logger/retention/sent_days';
-    public const string XML_PATH_FAILED_DAYS = 'email_logger/retention/failed_days';
+    public const XML_PATH_ENABLED = 'email_logger/general/enabled';
+    public const XML_PATH_LOG_FAILURES = 'email_logger/general/log_failures';
+    public const XML_PATH_SAVE_CONTENT = 'email_logger/general/save_content';
+    public const XML_PATH_SAVE_ATTACHMENTS = 'email_logger/general/save_attachments';
+    public const XML_PATH_ATTACHMENT_MAX_SIZE = 'email_logger/general/attachment_max_size';
+    public const XML_PATH_SENT_DAYS = 'email_logger/retention/sent_days';
+    public const XML_PATH_FAILED_DAYS = 'email_logger/retention/failed_days';
 
     /**
      * The most one stored file can hold: the largest MEDIUMBLOB, one byte less than 16 MB
      */
-    private const int LARGEST_STORED_FILE = 16777215;
+    private const LARGEST_STORED_FILE = 16777215;
 
     /**
      * The largest file to save, in megabytes, when the setting holds no usable size
      */
-    private const int DEFAULT_ATTACHMENT_MAX_MEGABYTES = 10;
+    private const DEFAULT_ATTACHMENT_MAX_MEGABYTES = 10;
 
-    private const int BYTES_PER_MEGABYTE = 1048576;
+    private const BYTES_PER_MEGABYTE = 1048576;
 
     /**
      * @param ScopeConfigInterface $scopeConfig
