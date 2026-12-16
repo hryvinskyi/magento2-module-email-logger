@@ -2,7 +2,7 @@
     "name": "hryvinskyi/magento2-module-email-logger",
     "description": "Logs every email the store sends as an activity of the Activity Log, with its recipients, content and outcome",
     "type": "magento2-module",
-    "version": "2.1.0",
+    "version": "2.1.1",
     "license": "MIT",
     "authors": [
         {
@@ -19,6 +19,7 @@
         "magento/framework": ">=103.0.6",
         "magento/module-backend": "*",
         "magento/module-config": "*",
+        "magento/module-cron": "*",
         "magento/module-email": "*",
         "magento/module-store": "*",
         "magento/module-ui": "*"

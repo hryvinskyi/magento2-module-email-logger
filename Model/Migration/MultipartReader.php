@@ -12,13 +12,15 @@ namespace Hryvinskyi\EmailLogger\Model\Migration;
 /**
  * Reads the body of a multipart mail, stored as text without the header that named its boundary, into its parts
  *
- * Such a body starts with its first delimiter line, "--" and the boundary, and ends with the closing one, the same
- * line followed by "--"; text that does not start with a delimiter line is no multipart body. A delimiter line alone
- * does not make one: a boundary may be made of dashes, so a plain-text mail that opens with a row of dashes would
- * pass for a multipart body cut off before any whole part, and its text would be lost. Its first part must also
- * begin as a MIME part does: a header block, ended by an empty line or by the end of the text, that carries a
- * Content-Type header, which Symfony Mime writes on every part. Between the delimiters each part has its headers, an
- * empty line and its body; the line break before a delimiter belongs to the delimiter.
+ * Such a body runs from its first delimiter line, "--" and the boundary, to the closing one, the same line followed by
+ * "--"; text with no delimiter line is no multipart body. Text before the first delimiter line, a preamble such as the
+ * note some mail libraries write for readers that do not understand MIME, is allowed and left out. A delimiter line
+ * alone does not make a multipart body: a boundary may be made of dashes, so a plain-text mail with a row of dashes in
+ * it would pass for a multipart body cut off before any whole part, and its text would be lost. The first part after
+ * the first delimiter line must also begin as a MIME part does: a header block, ended by an empty line or by the end
+ * of the text, that carries a Content-Type header, as every MIME part a mail library writes does. Between the
+ * delimiters each part has its headers, an empty line and its body; the line break before a delimiter belongs to the
+ * delimiter.
  * A body cut off before its closing delimiter, as a column too short for it cut it, is read all the same: each part
  * that ends at a later delimiter is whole and kept, and the part the cut runs through is left out, unless it is itself
  * multipart, whose own whole parts are kept the same way. Headers continued on an
@@ -29,7 +31,7 @@ namespace Hryvinskyi\EmailLogger\Model\Migration;
  */
 class MultipartReader
 {
-    private const FIRST_DELIMITER = '/\A--([0-9A-Za-z\'()+_,\-.\/:=?]{1,70})[ \t]*\r?\n/';
+    private const FIRST_DELIMITER = '/^--([0-9A-Za-z\'()+_,\-.\/:=?]{1,70})[ \t]*\r?\n/m';
     private const BOUNDARY_PARAMETER = '/;\s*boundary\s*=\s*(?:"([^"]+)"|([^\s;]+))/i';
     private const HEADER_CONTINUATION = '/\r?\n[ \t]+/';
     private const HEADER_END = '/\r?\n\r?\n/';
@@ -44,13 +46,13 @@ class MultipartReader
      */
     public function leaves(string $text): ?array
     {
-        if (preg_match(self::FIRST_DELIMITER, $text, $match) !== 1
-            || !$this->beginsAsPart(substr($text, strlen($match[0])))
+        if (preg_match(self::FIRST_DELIMITER, $text, $match, PREG_OFFSET_CAPTURE) !== 1
+            || !$this->beginsAsPart(substr($text, $match[0][1] + strlen($match[0][0])))
         ) {
             return null;
         }
 
-        return $this->partsWithin($text, $match[1]);
+        return $this->partsWithin($text, $match[1][0]);
     }
 
     /**

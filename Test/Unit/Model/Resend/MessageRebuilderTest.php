@@ -152,6 +152,36 @@ class MessageRebuilderTest extends TestCase
         }
     }
 
+    public function testAnAddressRefusedWhileTheMailIsBuiltIsReportedAsAnAddressAMailCannotBeSentTo(): void
+    {
+        $rewriter = new RecordingMessageRewriter();
+        $refusal = new \InvalidArgumentException('The address must not hold an encoded word with a space.');
+
+        try {
+            $this->rebuilder($rewriter, $refusal)
+                ->rebuild($this->entry([]), self::HTML, BodyType::Html, [], '=?utf-8?Q?Jane_Doe?=@example.com');
+            self::fail('The address was not refused.');
+        } catch (\InvalidArgumentException $refused) {
+            self::assertInstanceOf(UnusableAddressException::class, $refused);
+            self::assertSame('=?utf-8?Q?Jane_Doe?=@example.com', $refused->getAddress());
+            self::assertSame($refusal, $refused->getPrevious());
+            self::assertSame([], $rewriter->writes, 'Nothing is written through the port.');
+        }
+    }
+
+    public function testARefusalWhileTheMailIsBuiltForItsOwnRecipientsIsNotTakenForARefusedAddress(): void
+    {
+        $refusal = new \InvalidArgumentException('The address must not hold an encoded word with a space.');
+
+        try {
+            $this->rebuilder(new RecordingMessageRewriter(), $refusal)
+                ->rebuild($this->entry([]), self::HTML, BodyType::Html, []);
+            self::fail('The refusal did not reach the caller.');
+        } catch (\InvalidArgumentException $refused) {
+            self::assertSame($refusal, $refused);
+        }
+    }
+
     public function testAnEmptyAddressIsReportedAsAnAddressAMailCannotBeSentTo(): void
     {
         try {
@@ -255,10 +285,14 @@ class MessageRebuilderTest extends TestCase
      * The rebuilder over the given rewriter and factories that create the framework's real mail objects
      *
      * @param RecordingMessageRewriter $rewriter
+     * @param \InvalidArgumentException|null $buildRefusal Thrown in place of building the mail, as Magento refuses an
+     *     address it cannot write
      * @return MessageRebuilder
      */
-    private function rebuilder(RecordingMessageRewriter $rewriter): MessageRebuilder
-    {
+    private function rebuilder(
+        RecordingMessageRewriter $rewriter,
+        ?\InvalidArgumentException $buildRefusal = null
+    ): MessageRebuilder {
         $mimeParts = $this->createMock(MimePartInterfaceFactory::class);
         $mimeParts->method('create')->willReturnCallback(self::mimePart(...));
         $this->mimeMessages = $this->createMock(MimeMessageInterfaceFactory::class);
@@ -266,7 +300,11 @@ class MessageRebuilderTest extends TestCase
         $this->addresses = $this->createMock(AddressFactory::class);
         $this->addresses->method('create')->willReturnCallback(self::address(...));
         $messages = $this->createMock(EmailMessageInterfaceFactory::class);
-        $messages->method('create')->willReturnCallback($this->emailMessage(...));
+        if ($buildRefusal === null) {
+            $messages->method('create')->willReturnCallback($this->emailMessage(...));
+        } else {
+            $messages->method('create')->willThrowException($buildRefusal);
+        }
         $bodies = $this->createMock(MailBodyInterfaceFactory::class);
         $bodies->method('create')->willReturnCallback(self::mailBody(...));
         $files = $this->createMock(MailAttachmentInterfaceFactory::class);

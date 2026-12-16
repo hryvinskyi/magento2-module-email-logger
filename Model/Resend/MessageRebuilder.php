@@ -40,10 +40,12 @@ use Magento\Framework\Mail\MimePartInterfaceFactory;
  * carry, one with "@", and attaches it on its own otherwise. A file whose bytes were not saved is left out.
  *
  * Sent to one other address, the mail is built with that address as its only To and no Cc or Bcc, so a mail logged
- * without a To can be sent to one all the same. A mail drops an address it cannot carry without a word, so the address
- * is then written as the To through the port, whose mail library refuses an address it cannot carry. The body is
- * written first: the port refuses a mail it cannot rewrite with the same exception as an address, so only a refusal
- * that comes once the body is written is about the address.
+ * without a To can be sent to one all the same. Magento refuses some addresses while it builds the mail; sent to one
+ * other address, that refusal is the address's, since the logged sender and Reply-To passed the same check when the
+ * mail was first sent. Sent to its own recipients, the refusal reaches the caller as it was thrown. A mail drops an
+ * address it cannot carry without a word, so the address is then written as the To through the port, whose mail
+ * library refuses an address it cannot carry. The body is written first: the port refuses a mail it cannot rewrite
+ * with the same exception as an address, so only a refusal that comes once the body is written is about the address.
  */
 class MessageRebuilder
 {
@@ -80,8 +82,9 @@ class MessageRebuilder
      * @param array<int,string> $savedFiles The bytes of each saved file of the entry, by the file's id
      * @param string|null $recipient The one address to send the mail to in place of its own recipients
      * @return EmailMessageInterface
-     * @throws UnusableAddressException When the address is not one a mail can be sent to
-     * @throws UnsupportedMessageException When the mail cannot be rewritten; its text says why
+     * @throws UnusableAddressException When the one other address is not one a mail can be sent to
+     * @throws UnsupportedMessageException When the store cannot rewrite the mail; its text says why
+     * @throws \InvalidArgumentException When Magento refuses an address of a mail sent to its own recipients
      */
     public function rebuild(
         EmailLogEntryInterface $entry,
@@ -90,27 +93,7 @@ class MessageRebuilder
         array $savedFiles,
         ?string $recipient = null
     ): EmailMessageInterface {
-        $message = $this->messages->create([
-            'body' => $this->mimeMessages->create([
-                'parts' => [
-                    $this->mimeParts->create([
-                        'content' => $content,
-                        'type' => $this->mimeType($type),
-                        'charset' => self::CHARSET,
-                        'encoding' => MimeInterface::ENCODING_QUOTED_PRINTABLE,
-                    ]),
-                ],
-            ]),
-            'to' => $recipient === null
-                ? $this->addressesOf($entry, AddressRole::To)
-                : [$this->addresses->create(['email' => $recipient, 'name' => null])],
-            'from' => $this->addressesOf($entry, AddressRole::From),
-            'cc' => $recipient === null ? $this->addressesOf($entry, AddressRole::Cc) : [],
-            'bcc' => $recipient === null ? $this->addressesOf($entry, AddressRole::Bcc) : [],
-            'replyTo' => $this->addressesOf($entry, AddressRole::ReplyTo),
-            'subject' => $entry->getSubject(),
-        ]);
-
+        $message = $this->build($entry, $content, $type, $recipient);
         $this->rewriter->replaceBody(
             $message,
             $this->bodies->create(['content' => $content, 'type' => $type]),
@@ -121,6 +104,55 @@ class MessageRebuilder
         }
 
         return $message;
+    }
+
+    /**
+     * The mail built by Magento with the logged sender, Reply-To, subject and recipients, or the one other address
+     *
+     * The content is its one part until the body is written through the port.
+     *
+     * @param EmailLogEntryInterface $entry
+     * @param string $content
+     * @param BodyType $type
+     * @param string|null $recipient
+     * @return EmailMessageInterface
+     * @throws UnusableAddressException When Magento refuses an address of a mail sent to one other address
+     * @throws \InvalidArgumentException When Magento refuses an address of a mail sent to its own recipients
+     */
+    private function build(
+        EmailLogEntryInterface $entry,
+        string $content,
+        BodyType $type,
+        ?string $recipient
+    ): EmailMessageInterface {
+        try {
+            return $this->messages->create([
+                'body' => $this->mimeMessages->create([
+                    'parts' => [
+                        $this->mimeParts->create([
+                            'content' => $content,
+                            'type' => $this->mimeType($type),
+                            'charset' => self::CHARSET,
+                            'encoding' => MimeInterface::ENCODING_QUOTED_PRINTABLE,
+                        ]),
+                    ],
+                ]),
+                'to' => $recipient === null
+                    ? $this->addressesOf($entry, AddressRole::To)
+                    : [$this->addresses->create(['email' => $recipient, 'name' => null])],
+                'from' => $this->addressesOf($entry, AddressRole::From),
+                'cc' => $recipient === null ? $this->addressesOf($entry, AddressRole::Cc) : [],
+                'bcc' => $recipient === null ? $this->addressesOf($entry, AddressRole::Bcc) : [],
+                'replyTo' => $this->addressesOf($entry, AddressRole::ReplyTo),
+                'subject' => $entry->getSubject(),
+            ]);
+        } catch (\InvalidArgumentException $refusal) {
+            if ($recipient === null) {
+                throw $refusal;
+            }
+
+            throw new UnusableAddressException($recipient, $refusal);
+        }
     }
 
     /**

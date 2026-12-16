@@ -153,9 +153,9 @@ Two permissions delete a logged email:
   content without a word, typically the body of an email with a PDF. Such a body is still read as MIME, and only
   its whole parts count: the first whole HTML part is kept, else the first whole plain-text part, and when no text
   part is whole the email keeps no content. The
-  raw MIME body is never kept as an email's content. A body counts as MIME only when its first part opens with a
-  header block that names a Content-Type, so a plain-text email that only starts with a line of dashes stays plain
-  text.
+  raw MIME body is never kept as an email's content. The body is read from its first delimiter line, so the note
+  some mail libraries write before it is skipped. A body counts as MIME only when the part after that line opens
+  with a header block that names a Content-Type, so a plain-text email with a line of dashes in it stays plain text.
 - Magento 2.4.6 or later and the Activity Log are required.
 
 ## License

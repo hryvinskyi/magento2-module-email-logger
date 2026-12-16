@@ -39,8 +39,8 @@ interface EmailResenderInterface
      * @throws NoSuchEntityException When the mail is not logged; nothing is sent
      * @throws StateException When its content was not saved; nothing is sent
      * @throws InputException When the address is not one a mail can be sent to; nothing is sent
-     * @throws UnsupportedMessageException When the store cannot write the mail's body or recipients; its text says
-     *     why, and nothing is sent
+     * @throws UnsupportedMessageException When the store cannot rewrite the mail; its text says why, and nothing is
+     *     sent
      * @throws MailException What the transport throws when it refuses the mail, unchanged
      */
     public function resend(int $entryId, ?string $recipient = null): ResendResultInterface;

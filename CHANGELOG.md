@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-12-16
+
+### Fixed
+- An email logged by 1.x with a file, stored as its whole MIME body with a line of text before the first boundary (as
+  Magento 2.4.7 and earlier write it), is read as a multipart body on upgrade: the entry keeps its HTML or text part
+  and its files, not the raw MIME text.
+- A resend to one other address that Magento refuses while it builds the email is reported as an address an email
+  cannot be sent to, as any other refused address is. Nothing is sent, as before.
+- The resend contract documents `UnsupportedMessageException` only for an email the store cannot rewrite; a refused
+  address is always reported as `InputException`.
+- Requires `magento/module-cron` and loads after `Magento_Cron`, whose schema the module's cron schedule uses.
+
 ## [2.1.0] - 2026-12-16
 
 ### Changed
