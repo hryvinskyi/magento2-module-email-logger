@@ -45,7 +45,7 @@ class Index extends Action implements HttpGetActionInterface
         if ($page instanceof Page) {
             $page->setActiveMenu('Hryvinskyi_EmailLogger::emails');
         }
-        $page->getConfig()->getTitle()->prepend((string) __('Emails'));
+        $page->getConfig()->getTitle()->prepend((string) __('Emails grid'));
 
         return $page;
     }

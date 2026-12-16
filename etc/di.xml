@@ -29,6 +29,8 @@
                 type="Hryvinskyi\EmailLogger\Model\Resend\ResendResult"/>
     <preference for="Hryvinskyi\EmailLogger\Api\FileSizeFormatterInterface"
                 type="Hryvinskyi\EmailLogger\Model\Panel\FileSize"/>
+    <preference for="Hryvinskyi\EmailLogger\Api\MailAddressQueryInterface"
+                type="Hryvinskyi\EmailLogger\Model\Search\MailAddressQuery"/>
 
     <!-- The marks of resent mails, kept by the one shared instance the resender and the recorder both hold -->
     <type name="Hryvinskyi\EmailLogger\Model\Resend\ResendMarks">
@@ -61,6 +63,82 @@
             </argument>
         </arguments>
     </type>
+
+    <!-- The activity log's search finds emails by the addresses they named, for a role that may view the email log -->
+    <type name="Hryvinskyi\ActivityLog\Model\Search\ConditionPool">
+        <arguments>
+            <argument name="conditions" xsi:type="array">
+                <item name="email_to" xsi:type="object">Hryvinskyi\EmailLogger\Model\Search\Condition\RecipientCondition</item>
+                <item name="email_from" xsi:type="object">Hryvinskyi\EmailLogger\Model\Search\Condition\SenderCondition</item>
+                <item name="email_text" xsi:type="object">Hryvinskyi\EmailLogger\Model\Search\Condition\AddressTextCondition</item>
+            </argument>
+        </arguments>
+    </type>
+    <!-- An email records no changes: a filter on an address shows every activity while it is in the search -->
+    <type name="Hryvinskyi\ActivityLog\Model\Search\NoChangeKeys">
+        <arguments>
+            <argument name="keys" xsi:type="array">
+                <item name="email_to" xsi:type="const">Hryvinskyi\EmailLogger\Model\Search\Condition\RecipientCondition::KEY</item>
+                <item name="email_from" xsi:type="const">Hryvinskyi\EmailLogger\Model\Search\Condition\SenderCondition::KEY</item>
+            </argument>
+        </arguments>
+    </type>
+    <!-- An address is shown only with "View Email Logs", so only a role holding it is offered the address keys -->
+    <type name="Hryvinskyi\ActivityLog\Model\Search\KeyDescriptionPool">
+        <arguments>
+            <argument name="keyDescriptions" xsi:type="array">
+                <item name="email_to" xsi:type="object">Hryvinskyi\EmailLogger\Model\Search\KeyDescription\Recipient</item>
+                <item name="email_from" xsi:type="object">Hryvinskyi\EmailLogger\Model\Search\KeyDescription\Sender</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="Hryvinskyi\EmailLogger\Model\Search\KeyDescription\Recipient"
+                 type="Hryvinskyi\ActivityLog\Model\Search\KeyDescription\KeyDescription">
+        <arguments>
+            <argument name="key" xsi:type="const">Hryvinskyi\EmailLogger\Model\Search\Condition\RecipientCondition::KEY</argument>
+            <argument name="label" xsi:type="string" translate="true">Recipient</argument>
+            <argument name="hint" xsi:type="string" translate="true">An address the email went to: To, Cc or Bcc</argument>
+            <argument name="sortOrder" xsi:type="number">200</argument>
+            <argument name="group" xsi:type="string">people</argument>
+            <argument name="aclResource" xsi:type="string">Hryvinskyi_EmailLogger::logs</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Hryvinskyi\EmailLogger\Model\Search\KeyDescription\Sender"
+                 type="Hryvinskyi\ActivityLog\Model\Search\KeyDescription\KeyDescription">
+        <arguments>
+            <argument name="key" xsi:type="const">Hryvinskyi\EmailLogger\Model\Search\Condition\SenderCondition::KEY</argument>
+            <argument name="label" xsi:type="string" translate="true">Sender</argument>
+            <argument name="hint" xsi:type="string" translate="true">The address the email was sent from</argument>
+            <argument name="sortOrder" xsi:type="number">210</argument>
+            <argument name="group" xsi:type="string">people</argument>
+            <argument name="aclResource" xsi:type="string">Hryvinskyi_EmailLogger::logs</argument>
+        </arguments>
+    </virtualType>
+    <!-- Example search for an empty log page -->
+    <type name="Hryvinskyi\ActivityLog\Model\Search\ExamplePool">
+        <arguments>
+            <argument name="examples" xsi:type="array">
+                <item name="email_failed_this_week" xsi:type="object">Hryvinskyi\EmailLogger\Model\Search\Example\FailedThisWeek</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="Hryvinskyi\EmailLogger\Model\Search\Example\FailedThisWeek"
+                 type="Hryvinskyi\ActivityLog\Model\Search\Example\ConfiguredExample">
+        <arguments>
+            <argument name="title" xsi:type="string" translate="true">Emails that failed this week</argument>
+            <argument name="chips" xsi:type="array">
+                <item name="channel" xsi:type="array">
+                    <item name="key" xsi:type="string">channel</item>
+                    <item name="value" xsi:type="const">Hryvinskyi\EmailLogger\Model\Journal\EmailChannel::CODE</item>
+                </item>
+                <item name="outcome" xsi:type="array">
+                    <item name="key" xsi:type="string">outcome</item>
+                    <item name="value" xsi:type="string">failure</item>
+                </item>
+            </argument>
+            <argument name="preset" xsi:type="string">7d</argument>
+        </arguments>
+    </virtualType>
 
     <!-- Logged mails are kept per store view and per status, so the module runs its own retention -->
     <type name="Hryvinskyi\ActivityLog\Cron\ApplyRetention">

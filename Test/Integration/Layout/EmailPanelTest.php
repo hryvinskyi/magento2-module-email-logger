@@ -241,7 +241,8 @@ class EmailPanelTest extends AdminPageTestCase
             'the email channel has its own panel, so the page leaves out the one for unknown channels'
         );
         self::assertSame([], $this->elements(self::PANEL));
-        self::assertStringNotContainsString(self::SUBJECT, $this->body());
+        // The subject is the activity's own action, shown by the journal; the recipients are the logged mail's
+        self::assertStringNotContainsString('jane@example.com', $this->body());
     }
 
     public function testAnActivityWhoseMailIsNoLongerLoggedSaysSo(): void

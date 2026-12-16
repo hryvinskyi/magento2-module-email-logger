@@ -9,7 +9,7 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
     <menu>
-        <add id="Hryvinskyi_EmailLogger::emails" title="Emails" translate="title"
+        <add id="Hryvinskyi_EmailLogger::emails" title="Emails Grid" translate="title"
              module="Hryvinskyi_EmailLogger" sortOrder="40" parent="Hryvinskyi_ActivityLog::activity_log"
              action="hryvinskyi_email_log/log/index" resource="Hryvinskyi_EmailLogger::logs"/>
     </menu>

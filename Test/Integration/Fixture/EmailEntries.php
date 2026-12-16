@@ -16,6 +16,7 @@ use Hryvinskyi\EmailLogger\Api\Data\AddressRole;
 use Hryvinskyi\EmailLogger\Api\Data\EmailAddressInterface;
 use Hryvinskyi\EmailLogger\Api\Data\EmailAddressInterfaceFactory;
 use Hryvinskyi\EmailLogger\Api\Data\EmailStatus;
+use Hryvinskyi\EmailLogger\Model\Journal\EmailActivityTerms;
 use Hryvinskyi\EmailLogger\Model\Journal\EmailChannel;
 use Hryvinskyi\EmailLogger\Model\Storage\EntryWriter;
 use Hryvinskyi\EmailLogger\Model\Storage\NewAttachment;
@@ -27,6 +28,9 @@ use Hryvinskyi\EmailTransport\Api\Data\MailAddressInterfaceFactory;
 /**
  * Stores logged mails the way the recorder leaves them: an activity of the "email" channel in the journal and the
  * mail's entry linked to it, or an entry with no activity, as the journal leaves it while it is switched off
+ *
+ * A journaled mail's activity is described as the recorder describes it: the subject is its action and the mail's
+ * status decides its outcome.
  */
 class EmailEntries
 {
@@ -37,6 +41,7 @@ class EmailEntries
      * @param NewEntryFactory $newEntryFactory
      * @param EmailAddressInterfaceFactory $addressFactory
      * @param MailAddressInterfaceFactory $mailAddressFactory
+     * @param EmailActivityTerms $activityTerms
      */
     public function __construct(
         private readonly ActivityBuilderInterface $activityBuilder,
@@ -44,7 +49,8 @@ class EmailEntries
         private readonly EntryWriter $entryWriter,
         private readonly NewEntryFactory $newEntryFactory,
         private readonly EmailAddressInterfaceFactory $addressFactory,
-        private readonly MailAddressInterfaceFactory $mailAddressFactory
+        private readonly MailAddressInterfaceFactory $mailAddressFactory,
+        private readonly EmailActivityTerms $activityTerms
     ) {
     }
 
@@ -118,12 +124,14 @@ class EmailEntries
     /**
      * Record an activity of the "email" channel
      *
+     * @param string $action
+     * @param Outcome $outcome
      * @return array{int, string} The activity id and its correlation id
      * @throws \RuntimeException When the journal records nothing
      */
-    public function activity(): array
+    public function activity(string $action = 'Your order', Outcome $outcome = Outcome::Success): array
     {
-        $activity = $this->activityBuilder->build(EmailChannel::CODE, 'Your order', Outcome::Success);
+        $activity = $this->activityBuilder->build(EmailChannel::CODE, $action, $outcome);
         $activityId = $this->activityRecorder->record($activity);
         if ($activityId === null) {
             throw new \RuntimeException('The journal recorded no activity for the seeded mail.');
@@ -133,14 +141,17 @@ class EmailEntries
     }
 
     /**
-     * Store a mail with its activity
+     * Store a mail with its activity, whose action is the mail's subject and whose outcome follows its status
      *
      * @param NewEntry $mail
      * @return array{int, int} The entry id and its activity id
      */
     public function journaled(NewEntry $mail): array
     {
-        [$activityId, $correlationId] = $this->activity();
+        [$activityId, $correlationId] = $this->activity(
+            $this->activityTerms->action($mail->subject),
+            $this->activityTerms->outcome($mail->status)
+        );
 
         return [$this->entryWriter->add($mail, $activityId, $correlationId), $activityId];
     }

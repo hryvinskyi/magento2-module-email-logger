@@ -8,7 +8,7 @@ Logs every email the store sends as an activity of the Activity Log, with its re
   Symfony Mime of 2.4.8 and later.
 - PHP 8.1 or later, with the sodium extension (Magento requires it too).
 - `hryvinskyi/magento2-base` `^2.3 || ^3.0`.
-- `hryvinskyi/magento2-activity-log` `^1.4`. Each logged email is an activity of the Activity Log's **Email**
+- `hryvinskyi/magento2-activity-log` `^1.6`. Each logged email is an activity of the Activity Log's **Email**
   channel. While the Activity Log journal is switched off, no email is recorded.
 - `hryvinskyi/magento2-email-transport` `^1.1`. It reads and rewrites the mail, and it carries what other plugins on the mail
   transport decided about a mail (held back, or sent to other recipients) to the log.
@@ -18,7 +18,7 @@ Install and enable the Activity Log first, as its own installation describes: Ma
 any module in its chain of requirements is disabled. Then run from the Magento root:
 
 ```
-composer require hryvinskyi/magento2-module-email-logger:"^2.1"
+composer require hryvinskyi/magento2-module-email-logger:"^2.2"
 bin/magento module:enable Hryvinskyi_Base Hryvinskyi_EmailTransport Hryvinskyi_EmailLogger
 bin/magento setup:upgrade
 bin/magento setup:di:compile  # production mode only
@@ -26,8 +26,14 @@ bin/magento setup:static-content:deploy -f  # production mode only
 bin/magento cache:flush
 ```
 
-`module:enable` names the other modules this one requires as well. The logged emails are listed under
-**System › Activity Log › Emails**, and each opens on its activity page.
+`module:enable` names the other modules this one requires as well. The emails are reached from two menus:
+- Magento's admin menu lists the Emails grid as **System › Activity Log › Emails Grid**, for a role with **View
+  Email Logs**.
+- The Activity Log's own menu, on its pages, has **Emails** in its **Logs** group, which opens the Activity Log
+  search on the email channel with **Changes only** off, for a role with **View Activity**. The same menu lists the
+  grid as **Emails grid** in its **Pages** group, for a role with **View Email Logs**.
+
+Each logged email opens on its activity page.
 
 ## Configuration
 **Stores › Configuration › Hryvinskyi Extensions › Email Log**. Every setting can differ per store view.
@@ -62,6 +68,24 @@ email whose content was not saved for its size is logged like one sent while con
 A file the email carries as a stream that can be read only once (a pipe, a remote file) is listed with its name, type
 and disposition, of unknown size and not saved: reading it would leave the transport nothing to send.
 
+## Finding an email in the Activity Log
+Every logged email is an activity of the **Email** channel, so the Activity Log's search finds it: **System ›
+Activity Log › All Activity** in Magento's admin menu, or **Emails** in the Activity Log's own menu, which opens the
+search on the email channel. The search knows these filters for emails:
+
+| Filter | Finds |
+|---|---|
+| `to: ann@example.com` (**Recipient**) | The emails that went to exactly this address, in To, Cc or Bcc. An address only in Reply-To or From is no recipient. Capitals do not matter. |
+| `from: shop@example.com` (**Sender**) | The emails sent from exactly this address, the one in their From header. Capitals do not matter. |
+| a plain word, such as `example.org` | Besides what the Activity Log itself searches (an email's subject is its activity's action), the emails that named an address holding the word, in any header. |
+
+For a role with **View Email Logs**, the search bar lists **Recipient** and **Sender** among the people filters, and
+the Filters panel has a box for each. While a `to:` or `from:` filter is in the search, **Changes only** is off: an email records no changes. With
+the log empty, the page offers the example **Emails that failed this week** (`channel: email`, `outcome: failure`,
+the last 7 days).
+
+Only a role with **View Email Logs** finds an email by its address (see *Permissions*).
+
 ## Resending
 An admin whose role has **Resend Emails** finds **Resend this email…** under a logged email on its activity page.
 It sends the email again to the same From, To, Cc, Bcc and Reply-To addresses, with the same subject, the saved
@@ -90,7 +114,9 @@ email it resent; the logged one is not changed.
   to, and the activity the new email was recorded as, or null when it was not logged.
 
 ## For other modules
-Another module reads and removes logged emails through the published contracts in `Api/`:
+Another module reads and removes logged emails through these published contracts in `Api/` (marked `@api`).
+`MailAddressQueryInterface` is not one of them: it serves the module's own search conditions and may change in a
+minor release.
 - `RecipientEntriesInterface` finds the emails that named an address as a person, optionally leaving out the emails
   of some store views. `AddressRole::namesAPerson()` says which headers those are: To, Cc, Bcc and Reply-To. Reply-To
   counts because a mail the store sends itself, such as the Contact Us form, names the person who wrote it there and
@@ -113,6 +139,18 @@ Under **System › Permissions › User Roles**:
 An email opens on its activity page, so the grid's **View** link and the resend form also need the Activity Log's
 **View Activity**.
 
+The Activity Log's search finds an email by its address (`to:`, `from:`, or part of an address as a plain word) only
+for a role with **View Email Logs**. A role with **View Activity** alone still finds the email by its subject, but
+never by an address, and the search bar and the Filters panel do not offer it the **Recipient** and **Sender**
+filters. Outside the admin the role is the caller's: a REST, SOAP or GraphQL request that runs the Activity Log's
+search finds emails by address only when the role of its token's admin user or integration holds **View Email
+Logs**. A cron job or a console command runs with no role and finds no email by its address.
+
+An address typed into a `to:` or `from:` filter is part of the search: it is in the search page's address (URL) and
+in the `activity_search` parameter the Activity Log's grid, its CSV export and its mass delete send. When the store
+journals admin requests and that journal records page views or mass deletes, the address is kept with the request,
+and any role allowed to read that journal can see it there, with or without **View Email Logs**.
+
 Two permissions delete a logged email:
 - **Delete Emails from the Emails Grid** governs the delete action of the Emails grid. It removes the selected emails
   together with their activities, so it also needs the Activity Log's **Delete Activity**. Without it, nothing is
@@ -124,8 +162,9 @@ Two permissions delete a logged email:
   Emails Grid**.
 
 ## Upgrading from 1.x
-- The grid moves from **Marketing › Communications › Email Logs** to **System › Activity Log › Emails**, behind the
-  permissions above. A role that is not at **Resource Access** **All** gets them added by hand.
+- The grid moves from **Marketing › Communications › Email Logs** to **System › Activity Log › Emails Grid** (in
+  the Activity Log's own menu: **Emails grid**, group **Pages**), behind the permissions above. A role that is not
+  at **Resource Access** **All** gets them added by hand.
 - Retention runs with the Activity Log's nightly retention job; the 1.x cron job `hryvinskyi_email_logger_clear_logs`
   is gone.
 - Every `Api/` type of 1.1.0 but `ConfigInterface` is gone, `LogHandlerInterface` included, which has no

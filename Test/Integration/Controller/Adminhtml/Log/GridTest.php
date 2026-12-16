@@ -29,6 +29,7 @@ class GridTest extends AdminPageTestCase
     private const LOGS = 'Hryvinskyi_EmailLogger::logs';
     private const LISTING = 'hryvinskyi_email_logger_log_listing';
     private const GRID_PATH = '/hryvinskyi_email_log/log/index/';
+    private const SEARCH_PATH = '/activitylog/activity/index/';
 
     /**
      * @var string
@@ -56,18 +57,30 @@ class GridTest extends AdminPageTestCase
             )),
             'the Magento menu leads to the grid'
         );
+        $magentoEntry = $this->elements('//li[contains(@data-ui-id, "hryvinskyi-emaillogger-emails")]/a')[0];
+        self::assertSame('Emails Grid', trim(preg_replace('/\s+/u', ' ', $magentoEntry->textContent) ?? ''));
         $menu = new ActivityLogMenu($this->body());
         $emails = $menu->entry('Emails');
         self::assertSame('Logs', $emails['heading']);
-        self::assertStringContainsString(self::GRID_PATH, $emails['href']);
+        self::assertStringContainsString(self::SEARCH_PATH, $emails['href']);
+        self::assertStringContainsString(
+            'channel=email',
+            $emails['href'],
+            'Emails opens the search on the email channel'
+        );
+        self::assertStringNotContainsString(self::GRID_PATH, $emails['href']);
         self::assertTrue($emails['icon'], 'Emails has an icon');
+        $grid = $menu->entry('Emails grid');
+        self::assertSame('Pages', $grid['heading']);
+        self::assertStringContainsString(self::GRID_PATH, $grid['href']);
+        self::assertTrue($grid['icon'], 'Emails grid has an icon');
         $settings = $menu->entry('Email logging');
         self::assertSame('Settings', $settings['heading']);
         self::assertStringContainsString('/system_config/edit/section/email_logger/', $settings['href']);
         self::assertTrue($settings['icon'], 'Email logging has an icon');
     }
 
-    public function testAnAdminWhoMayNotViewEmailLogsFindsTheEmailsEntryInNeitherMenu(): void
+    public function testAnAdminWhoMayNotViewEmailLogsLosesTheGridEntryInBothMenusButKeepsTheEmailSearch(): void
     {
         $this->deny(self::LOGS);
         $this->forgetRenderedMenus();
@@ -93,6 +106,13 @@ class GridTest extends AdminPageTestCase
         foreach ($menu->links() as $href) {
             self::assertStringNotContainsString(self::GRID_PATH, $href);
         }
+        $emails = $menu->entry('Emails');
+        self::assertStringContainsString(
+            self::SEARCH_PATH,
+            $emails['href'],
+            'the search, gated by View Activity, stays'
+        );
+        self::assertStringContainsString('channel=email', $emails['href']);
     }
 
     public function testTheGridDataListsAnEntryWithItsFieldsAndItsActivityButNeverItsContent(): void

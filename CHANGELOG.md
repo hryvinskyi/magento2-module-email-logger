@@ -5,6 +5,34 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-16
+
+### Added
+- For a role with **View Email Logs**, the Activity Log's search finds emails by address: `to:` (**Recipient**) is an
+  address the email went to in To, Cc or Bcc, `from:` (**Sender**) the address in its From header, both exact with
+  capitals ignored; a plain word also finds the emails that named an address holding it, in any header. Both filters
+  are listed in the search bar and the Filters panel among the people filters.
+- While a `to:` or `from:` filter is in the search, **Changes only** is off, since an email records no changes.
+- The Activity Log's own menu: **Emails** (group **Logs**) opens the search on the email channel (listed for **View
+  Activity**), and the Emails grid has its own entry, **Emails grid**, in the **Pages** group (listed for **View Email
+  Logs**). Magento's admin menu shows the grid as **System › Activity Log › Emails Grid**, and the grid's page is
+  titled **Emails grid**. The entries sort as Emails grid 30, Emails 32, Email logging 125, so
+  they no longer tie with the Admin Action Log's.
+- The example search **Emails that failed this week** (`channel: email`, `outcome: failure`, the last 7 days) for an
+  empty Activity Log.
+
+### Security
+- Only a role with **View Email Logs** finds an email by its address, and only such a role is offered the
+  **Recipient** and **Sender** filters; with **View Activity** alone the search still finds an email by its subject.
+  A REST, SOAP or GraphQL caller finds emails by address only when its token's role holds **View Email Logs**; cron
+  jobs and console commands, which run with no role, find no email by its address.
+- An address typed into `to:` or `from:` travels in the search page's URL and in the Activity Log grid's
+  `activity_search` parameter, so a journal of admin requests that records page views or mass deletes keeps it.
+
+### Changed
+- Requires `hryvinskyi/magento2-activity-log` `^1.6`, which lets a module's search keys switch **Changes only** off
+  and ships the configured example search.
+
 ## [2.1.1] - 2026-12-16
 
 ### Fixed
